@@ -82,3 +82,17 @@ export const SENTIMENT_OPTIONS = [
   { value: 'negative', label: 'Negative' },
   { value: 'mixed', label: 'Mixed' },
 ] as const
+
+export const KNOWLEDGE_COVERAGE_LABELS: Record<string, string> = {
+  sufficient: 'Knowledge supported',
+  partial: 'Partial knowledge',
+  insufficient: 'Knowledge insufficient',
+  unavailable: 'Knowledge unavailable',
+}
+
+export const REPLY_SAFETY_LABELS: Record<string, string> = {
+  safe_to_auto_reply: 'Safe to auto-reply',
+  needs_review: 'Review reply',
+  insufficient_knowledge: 'Knowledge needed',
+  sensitive_or_escalation_required: 'Escalate',
+}

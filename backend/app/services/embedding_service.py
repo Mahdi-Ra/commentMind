@@ -7,6 +7,7 @@ Falls back to simple keyword search if embeddings are unavailable.
 from __future__ import annotations
 
 import logging
+import re
 from typing import TYPE_CHECKING
 
 from openai import AsyncOpenAI
@@ -80,6 +81,25 @@ async def get_relevant_chunks(
     Uses cosine similarity via pgvector when embeddings exist,
     falls back to simple LIMIT query otherwise.
     """
+    matches = await get_relevant_chunk_matches(db, site_id, query, limit)
+    return [match["content"] for match in matches]
+
+
+def _lexical_relevance(query: str, content: str) -> float:
+    query_terms = {term for term in re.findall(r"\w+", query.lower()) if len(term) >= 3}
+    if not query_terms:
+        return 0.0
+    content_terms = set(re.findall(r"\w+", content.lower()))
+    return min(1.0, len(query_terms & content_terms) / min(len(query_terms), 4))
+
+
+async def get_relevant_chunk_matches(
+    db: AsyncSession,
+    site_id: str,
+    query: str,
+    limit: int = 8,
+) -> list[dict]:
+    """Return tenant-scoped knowledge matches with source references and relevance."""
     query_vec = await embed_text(query)
 
     if query_vec is not None:
@@ -91,7 +111,8 @@ async def get_relevant_chunks(
                 result = await db.execute(
                     text(
                         """
-                        SELECT content
+                        SELECT id, source_name, chunk_index, content,
+                               GREATEST(0, LEAST(1, 1 - (embedding::vector(1536) <=> :query_vec::vector(1536)))) AS relevance
                         FROM knowledge_chunks
                         WHERE site_id = :site_id
                           AND embedding IS NOT NULL
@@ -103,7 +124,16 @@ async def get_relevant_chunks(
                 )
                 rows = result.fetchall()
                 if rows:
-                    return [row[0] for row in rows]
+                    return [
+                        {
+                            "id": row.id,
+                            "source_name": row.source_name,
+                            "chunk_index": row.chunk_index,
+                            "content": row.content,
+                            "relevance": float(row.relevance or 0),
+                        }
+                        for row in rows
+                    ]
         except Exception as exc:
             logger.warning("Vector search failed, falling back to FIFO: %s", exc)
 
@@ -111,14 +141,23 @@ async def get_relevant_chunks(
     try:
         result = await db.execute(
             text(
-                "SELECT content FROM knowledge_chunks "
+                "SELECT id, source_name, chunk_index, content FROM knowledge_chunks "
                 "WHERE site_id = :site_id "
                 "ORDER BY created_at DESC "
                 "LIMIT :limit"
             ),
             {"site_id": site_id, "limit": limit},
         )
-        return [row[0] for row in result.fetchall()]
+        return [
+            {
+                "id": row.id,
+                "source_name": row.source_name,
+                "chunk_index": row.chunk_index,
+                "content": row.content,
+                "relevance": _lexical_relevance(query, row.content),
+            }
+            for row in result.fetchall()
+        ]
     except Exception as exc:
         logger.warning("Knowledge retrieval failed; continuing without context: %s", exc)
         return []

@@ -36,6 +36,12 @@ class Comment(Base):
     sentiment_score: Mapped[float] = mapped_column(Float, nullable=True)
     urgency: Mapped[str] = mapped_column(String, nullable=True)  # low, normal, high
     detected_entities: Mapped[list[dict] | None] = mapped_column(JSON, nullable=True)
+    reply_confidence: Mapped[float] = mapped_column(Float, nullable=True)
+    knowledge_coverage: Mapped[str] = mapped_column(String, nullable=True)
+    reply_safety_state: Mapped[str] = mapped_column(String, nullable=True)
+    reply_safety_reason: Mapped[str] = mapped_column(Text, nullable=True)
+    evidence_references: Mapped[list[dict] | None] = mapped_column(JSON, nullable=True)
+    reply_evaluation_version: Mapped[str] = mapped_column(String, nullable=True)
     
     # AI Reply
     ai_reply: Mapped[str] = mapped_column(Text, nullable=True)

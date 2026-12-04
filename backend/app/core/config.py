@@ -28,6 +28,9 @@ class Settings(BaseSettings):
     # Spam thresholds
     SPAM_CONFIDENCE_THRESHOLD: float = 0.85
     AUTO_APPROVE_THRESHOLD: float = 0.90
+    REPLY_SAFE_CONFIDENCE_THRESHOLD: float = 0.86
+    REPLY_REVIEW_CONFIDENCE_THRESHOLD: float = 0.55
+    REPLY_MIN_EVIDENCE_RELEVANCE: float = 0.62
 
     # Widget
     WIDGET_RATE_LIMIT_PER_MINUTE: int = 30

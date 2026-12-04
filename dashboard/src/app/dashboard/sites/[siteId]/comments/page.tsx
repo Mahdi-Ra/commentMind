@@ -17,6 +17,8 @@ import {
   STATUS_VARIANTS,
   INTENT_LABELS,
   INTENT_OPTIONS,
+  KNOWLEDGE_COVERAGE_LABELS,
+  REPLY_SAFETY_LABELS,
   SENTIMENT_LABELS,
   SENTIMENT_OPTIONS,
   URGENCY_LABELS,
@@ -41,6 +43,11 @@ interface Comment {
   sentiment_score?: number
   urgency?: string
   detected_entities?: { type: string; value: string }[]
+  reply_confidence?: number
+  knowledge_coverage?: string
+  reply_safety_state?: string
+  reply_safety_reason?: string
+  evidence_references?: { chunk_id: string; source_name?: string; chunk_index: number; relevance: number }[]
   ai_reply?: string
   reply_sent: boolean
   created_at: string
@@ -304,6 +311,24 @@ function CommentCard({
             {confidence !== undefined && confidence !== null && <span className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-600"><Gauge className="h-3.5 w-3.5 text-slate-400" />{Math.round(confidence * 100)}% confidence</span>}
             <p className="min-w-0 text-xs leading-5 text-slate-600"><span className="font-semibold text-slate-700">Why: </span>{c.moderation_reason || 'This comment was evaluated against your moderation settings and page context.'}</p>
           </div>
+          {c.reply_safety_state && (
+            <div className="mt-3 rounded-lg border border-slate-200 bg-white p-3">
+              <div className="flex flex-wrap items-center gap-2">
+                <Badge variant={c.reply_safety_state === 'safe_to_auto_reply' ? 'success' : c.reply_safety_state === 'sensitive_or_escalation_required' ? 'danger' : 'warning'}>{REPLY_SAFETY_LABELS[c.reply_safety_state] || c.reply_safety_state}</Badge>
+                {c.knowledge_coverage && <span className="text-xs font-medium text-slate-600">{KNOWLEDGE_COVERAGE_LABELS[c.knowledge_coverage] || c.knowledge_coverage}</span>}
+                {c.reply_confidence !== undefined && c.reply_confidence !== null && <span className="text-xs text-slate-500">Reply confidence {Math.round(c.reply_confidence * 100)}%</span>}
+              </div>
+              {c.reply_safety_reason && <p className="mt-2 text-xs leading-5 text-slate-600">{c.reply_safety_reason}</p>}
+              {!!c.evidence_references?.length && (
+                <details className="mt-2 text-xs text-slate-600">
+                  <summary className="cursor-pointer font-medium text-violet-700">Supporting knowledge</summary>
+                  <ul className="mt-2 space-y-1">
+                    {c.evidence_references.map((evidence) => <li key={evidence.chunk_id}>{evidence.source_name || 'Knowledge base'} · section {evidence.chunk_index + 1} · {Math.round(evidence.relevance * 100)}% relevant</li>)}
+                  </ul>
+                </details>
+              )}
+            </div>
+          )}
           {c.ai_reply && (
             <div className="mt-4 rounded-lg border border-violet-100 bg-violet-50/80 p-4">
               <p className="mb-1.5 flex items-center gap-1.5 text-xs font-semibold text-violet-700">

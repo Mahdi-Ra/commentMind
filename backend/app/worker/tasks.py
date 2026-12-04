@@ -111,7 +111,8 @@ async def _run(task, comment_id: str, site_id: str) -> dict:
     from app.models.knowledge import KnowledgeChunk
     from app.services.ai_service import analyze_comment
     from app.services.comment_service import determine_comment_status
-    from app.services.embedding_service import get_relevant_chunks
+    from app.services.embedding_service import get_relevant_chunk_matches
+    from app.services.reply_quality_service import evaluate_reply_quality
     from app.services.search_console_service import get_page_query_context
 
     async with AsyncSessionLocal() as db:
@@ -131,10 +132,10 @@ async def _run(task, comment_id: str, site_id: str) -> dict:
                 return {"error": "site_not_found"}
 
             # Get relevant knowledge via vector search
-            knowledge_chunks = await get_relevant_chunks(
+            knowledge_matches = await get_relevant_chunk_matches(
                 db, site_id, comment.content, limit=8
             )
-            knowledge_context = "\n---\n".join(knowledge_chunks)
+            knowledge_context = "\n---\n".join(match["content"] for match in knowledge_matches)
             search_context = await get_page_query_context(db, site_id, comment.post_url)
 
             # Run AI analysis
@@ -147,6 +148,7 @@ async def _run(task, comment_id: str, site_id: str) -> dict:
                 page_context=search_context,
                 custom_instructions=site.custom_instructions or "",
             )
+            analysis.update(evaluate_reply_quality(comment.content, analysis, knowledge_matches))
 
             # Determine final status
             status, spam_score = determine_comment_status(site, analysis)
@@ -169,6 +171,12 @@ async def _run(task, comment_id: str, site_id: str) -> dict:
             comment.sentiment_score = analysis.get("sentiment_score")
             comment.urgency = analysis.get("urgency")
             comment.detected_entities = analysis.get("detected_entities")
+            comment.reply_confidence = analysis.get("reply_confidence")
+            comment.knowledge_coverage = analysis.get("knowledge_coverage")
+            comment.reply_safety_state = analysis.get("reply_safety_state")
+            comment.reply_safety_reason = analysis.get("reply_safety_reason")
+            comment.evidence_references = analysis.get("evidence_references")
+            comment.reply_evaluation_version = analysis.get("reply_evaluation_version")
             comment.ai_reply = analysis.get("reply")
             comment.reply_sent = status == "replied"
             now = datetime.now(timezone.utc).replace(tzinfo=None)
@@ -192,6 +200,8 @@ async def _run(task, comment_id: str, site_id: str) -> dict:
                 "moderation_confidence": moderation_confidence,
                 "intent": analysis.get("intent"),
                 "intent_confidence": analysis.get("intent_confidence"),
+                "reply_confidence": analysis.get("reply_confidence"),
+                "reply_safety_state": analysis.get("reply_safety_state"),
             }
 
         except Exception as exc:

@@ -8,7 +8,8 @@ from app.models.comment import Comment
 from app.models.site import Site
 from app.schemas.comment import CommentSubmit, CommentResult, CommentStats
 from app.services.ai_service import analyze_comment
-from app.services.embedding_service import get_relevant_chunks
+from app.services.embedding_service import get_relevant_chunk_matches
+from app.services.reply_quality_service import evaluate_reply_quality
 from app.services.search_console_service import get_page_query_context
 
 
@@ -24,7 +25,7 @@ def determine_comment_status(site: Site, analysis: dict) -> tuple[str, float]:
         return "spam", spam_score
 
     if site.auto_approve and approval_confidence >= site.approve_threshold:
-        if analysis.get("reply") and site.auto_reply:
+        if analysis.get("reply") and site.auto_reply and analysis.get("reply_safety_state") == "safe_to_auto_reply":
             return "replied", spam_score
         return "approved", spam_score
 
@@ -49,10 +50,10 @@ async def process_comment(
     it is updated in-place instead of creating a new row.
     """
     # 1. Vector-aware knowledge retrieval
-    knowledge_chunks = await get_relevant_chunks(
+    knowledge_matches = await get_relevant_chunk_matches(
         db, site.id, payload.content, limit=8
     )
-    knowledge_context = "\n---\n".join(knowledge_chunks)
+    knowledge_context = "\n---\n".join(match["content"] for match in knowledge_matches)
     search_context = await get_page_query_context(db, site.id, payload.post_url)
 
     # 2. AI analysis
@@ -66,6 +67,7 @@ async def process_comment(
         page_context=page_context,
         custom_instructions=site.custom_instructions or "",
     )
+    analysis.update(evaluate_reply_quality(payload.content, analysis, knowledge_matches))
 
     # 3. Determine status
     status, spam_score = determine_comment_status(site, analysis)
@@ -93,6 +95,12 @@ async def process_comment(
         comment.sentiment_score = analysis.get("sentiment_score")
         comment.urgency = analysis.get("urgency")
         comment.detected_entities = analysis.get("detected_entities")
+        comment.reply_confidence = analysis.get("reply_confidence")
+        comment.knowledge_coverage = analysis.get("knowledge_coverage")
+        comment.reply_safety_state = analysis.get("reply_safety_state")
+        comment.reply_safety_reason = analysis.get("reply_safety_reason")
+        comment.evidence_references = analysis.get("evidence_references")
+        comment.reply_evaluation_version = analysis.get("reply_evaluation_version")
         comment.ai_reply = analysis.get("reply")
         comment.product_sku = payload.product_sku
         comment.product_price = payload.product_price
@@ -128,6 +136,12 @@ async def process_comment(
             sentiment_score=analysis.get("sentiment_score"),
             urgency=analysis.get("urgency"),
             detected_entities=analysis.get("detected_entities"),
+            reply_confidence=analysis.get("reply_confidence"),
+            knowledge_coverage=analysis.get("knowledge_coverage"),
+            reply_safety_state=analysis.get("reply_safety_state"),
+            reply_safety_reason=analysis.get("reply_safety_reason"),
+            evidence_references=analysis.get("evidence_references"),
+            reply_evaluation_version=analysis.get("reply_evaluation_version"),
             ai_reply=analysis.get("reply"),
             reply_sent=status == "replied",
             reply_sent_at=now if status == "replied" else None,
@@ -153,6 +167,12 @@ async def process_comment(
         detected_entities=analysis.get("detected_entities"),
         moderation_confidence=moderation_confidence,
         moderation_reason=analysis.get("moderation_reason"),
+        reply_confidence=analysis.get("reply_confidence"),
+        knowledge_coverage=analysis.get("knowledge_coverage"),
+        reply_safety_state=analysis.get("reply_safety_state"),
+        reply_safety_reason=analysis.get("reply_safety_reason"),
+        evidence_references=analysis.get("evidence_references"),
+        reply_evaluation_version=analysis.get("reply_evaluation_version"),
     )
 
 

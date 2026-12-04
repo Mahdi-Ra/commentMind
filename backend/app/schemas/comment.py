@@ -34,6 +34,13 @@ class DetectedEntity(BaseModel):
     value: str = Field(min_length=1, max_length=160)
 
 
+class KnowledgeEvidence(BaseModel):
+    chunk_id: str
+    source_name: Optional[str] = None
+    chunk_index: int
+    relevance: float = Field(ge=0, le=1)
+
+
 class CommentSubmit(BaseModel):
     """Payload sent by WordPress plugin or JS widget"""
     external_id: Optional[str] = None
@@ -64,6 +71,12 @@ class CommentResult(BaseModel):
     detected_entities: list[DetectedEntity] = Field(default_factory=list)
     moderation_confidence: Optional[float] = None
     moderation_reason: Optional[str] = None
+    reply_confidence: Optional[float] = None
+    knowledge_coverage: Optional[str] = None
+    reply_safety_state: Optional[str] = None
+    reply_safety_reason: Optional[str] = None
+    evidence_references: list[KnowledgeEvidence] = Field(default_factory=list)
+    reply_evaluation_version: Optional[str] = None
 
 
 class CommentOut(BaseModel):
@@ -88,6 +101,12 @@ class CommentOut(BaseModel):
     sentiment_score: Optional[float]
     urgency: Optional[str]
     detected_entities: list[DetectedEntity] | None
+    reply_confidence: Optional[float]
+    knowledge_coverage: Optional[str]
+    reply_safety_state: Optional[str]
+    reply_safety_reason: Optional[str]
+    evidence_references: list[KnowledgeEvidence] | None
+    reply_evaluation_version: Optional[str]
     ai_reply: Optional[str]
     reply_sent: bool
     created_at: datetime
