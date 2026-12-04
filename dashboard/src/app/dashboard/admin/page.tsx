@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { ShieldCheck, Users, Globe2, MessageSquare, CreditCard, Search, CheckCircle2, Star } from 'lucide-react'
 import { toast } from 'sonner'
 import { adminApi } from '@/lib/api'
@@ -14,6 +14,7 @@ import { Spinner } from '@/components/ui/spinner'
 import { cn } from '@/lib/cn'
 
 type Tab = 'users' | 'sites' | 'payments' | 'feedback'
+type LoadState = 'idle' | 'loading' | 'ready' | 'error'
 
 interface Overview {
   total_users: number
@@ -83,30 +84,55 @@ export default function PlatformAdminPage() {
   const [payments, setPayments] = useState<AdminPayment[]>([])
   const [feedback, setFeedback] = useState<AdminFeedback[]>([])
   const [search, setSearch] = useState('')
-  const [loading, setLoading] = useState(true)
+  const [overviewLoading, setOverviewLoading] = useState(true)
+  const [tabStates, setTabStates] = useState<Record<Tab, LoadState>>({
+    users: 'idle',
+    sites: 'idle',
+    payments: 'idle',
+    feedback: 'idle',
+  })
   const [savingId, setSavingId] = useState<string | null>(null)
 
-  const load = async () => {
-    setLoading(true)
+  const loadOverview = useCallback(async () => {
+    setOverviewLoading(true)
     try {
-      const [overviewRes, usersRes, sitesRes, paymentsRes, feedbackRes] = await Promise.all([
-        adminApi.overview(), adminApi.users(), adminApi.sites(), adminApi.payments(), adminApi.feedback(),
-      ])
+      const overviewRes = await adminApi.overview()
       setOverview(overviewRes.data)
-      setUsers(usersRes.data)
-      setSites(sitesRes.data)
-      setPayments(paymentsRes.data)
-      setFeedback(feedbackRes.data)
     } catch {
-      toast.error('Could not load platform data')
     } finally {
-      setLoading(false)
+      setOverviewLoading(false)
     }
-  }
+  }, [])
+
+  const loadTab = useCallback(async (target: Tab) => {
+    setTabStates((current) => ({ ...current, [target]: 'loading' }))
+    try {
+      if (target === 'users') {
+        const response = await adminApi.users()
+        setUsers(response.data)
+      } else if (target === 'sites') {
+        const response = await adminApi.sites()
+        setSites(response.data)
+      } else if (target === 'payments') {
+        const response = await adminApi.payments()
+        setPayments(response.data)
+      } else {
+        const response = await adminApi.feedback()
+        setFeedback(response.data)
+      }
+      setTabStates((current) => ({ ...current, [target]: 'ready' }))
+    } catch {
+      setTabStates((current) => ({ ...current, [target]: 'error' }))
+    }
+  }, [])
 
   useEffect(() => {
-    if (user?.is_admin) load()
-  }, [user?.is_admin])
+    if (user?.is_admin) void loadOverview()
+  }, [user?.is_admin, loadOverview])
+
+  useEffect(() => {
+    if (user?.is_admin) void loadTab(tab)
+  }, [user?.is_admin, tab, loadTab])
 
   const updateUser = async (id: string, data: { plan?: string; is_active?: boolean }) => {
     setSavingId(id)
@@ -143,11 +169,13 @@ export default function PlatformAdminPage() {
   if (!user) return <Spinner label="Loading admin…" />
   if (!user.is_admin) return <EmptyState icon={ShieldCheck} title="Admin access required" description="This area is available to platform administrators only." />
 
+  const activeTabState = tabStates[tab]
+
   return (
     <>
       <PageHeader title="Platform admin" description="Manage customers, sites, plans, and crypto payments." backHref="/dashboard" backLabel="Dashboard" />
       <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6 lg:px-8">
-        {overview && (
+        {overviewLoading && !overview ? null : overview && (
           <div className="mb-8 grid grid-cols-2 gap-3 lg:grid-cols-5">
             <Metric icon={Users} label="Users" value={overview.total_users} detail={`${overview.active_users} active`} />
             <Metric icon={Globe2} label="Sites" value={overview.total_sites} />
@@ -168,7 +196,11 @@ export default function PlatformAdminPage() {
           {tab === 'users' && <label className="relative mb-2 block"><Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-slate-400" /><input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search users" className="h-9 rounded-lg border border-slate-200 bg-white pl-9 pr-3 text-sm outline-none focus:border-violet-400" /></label>}
         </div>
 
-        {loading ? <Spinner label="Loading platform data…" /> : tab === 'users' ? <UsersTable users={filteredUsers} savingId={savingId} onUpdate={updateUser} /> : tab === 'sites' ? <SitesTable sites={sites} /> : tab === 'payments' ? <PaymentsTable payments={payments} savingId={savingId} onConfirm={confirmPayment} /> : <FeedbackTable feedback={feedback} />}
+        {activeTabState === 'loading' || activeTabState === 'idle' ? (
+          <Spinner label={`Loading ${tab}…`} />
+        ) : activeTabState === 'error' ? (
+          <EmptyState icon={ShieldCheck} title={`Could not load ${tab}`} description="The rest of the platform data remains available. Please try again." action={{ label: 'Retry', onClick: () => void loadTab(tab) }} />
+        ) : tab === 'users' ? <UsersTable users={filteredUsers} savingId={savingId} onUpdate={updateUser} /> : tab === 'sites' ? <SitesTable sites={sites} /> : tab === 'payments' ? <PaymentsTable payments={payments} savingId={savingId} onConfirm={confirmPayment} /> : <FeedbackTable feedback={feedback} />}
       </div>
     </>
   )

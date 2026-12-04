@@ -33,19 +33,14 @@ async def overview(
     month_start = datetime.now(timezone.utc).replace(
         day=1, hour=0, minute=0, second=0, microsecond=0, tzinfo=None
     )
-    total_users = await db.scalar(select(func.count()).select_from(User)) or 0
-    active_users = await db.scalar(
-        select(func.count()).select_from(User).where(User.is_active.is_(True))
-    ) or 0
-    total_sites = await db.scalar(select(func.count()).select_from(Site)) or 0
-    comments_this_month = await db.scalar(
-        select(func.count()).select_from(Comment).where(Comment.created_at >= month_start)
-    ) or 0
-    pending_payments = await db.scalar(
-        select(func.count())
-        .select_from(PaymentIntent)
-        .where(PaymentIntent.status.in_(["created", "submitted"]))
-    ) or 0
+    counts = (await db.execute(select(
+        select(func.count()).select_from(User).scalar_subquery().label("total_users"),
+        select(func.count()).select_from(User).where(User.is_active.is_(True)).scalar_subquery().label("active_users"),
+        select(func.count()).select_from(Site).scalar_subquery().label("total_sites"),
+        select(func.count()).select_from(Comment).where(Comment.created_at >= month_start).scalar_subquery().label("comments_this_month"),
+        select(func.count()).select_from(PaymentIntent).where(PaymentIntent.status.in_(["created", "submitted"])).scalar_subquery().label("pending_payments"),
+    ))).one()
+    total_users, active_users, total_sites, comments_this_month, pending_payments = counts
     return AdminOverview(
         total_users=total_users,
         active_users=active_users,
@@ -61,13 +56,25 @@ async def list_users(
     db: AsyncSession = Depends(get_db),
     _: User = Depends(get_platform_admin),
 ):
-    sites_count = func.count(func.distinct(Site.id)).label("sites_count")
-    comments_count = func.count(Comment.id).label("comments_count")
+    sites_count = (
+        select(func.count())
+        .select_from(Site)
+        .where(Site.owner_id == User.id)
+        .correlate(User)
+        .scalar_subquery()
+        .label("sites_count")
+    )
+    comments_count = (
+        select(func.count())
+        .select_from(Comment)
+        .join(Site, Site.id == Comment.site_id)
+        .where(Site.owner_id == User.id)
+        .correlate(User)
+        .scalar_subquery()
+        .label("comments_count")
+    )
     query = (
         select(User, sites_count, comments_count)
-        .outerjoin(Site, Site.owner_id == User.id)
-        .outerjoin(Comment, Comment.site_id == Site.id)
-        .group_by(User.id)
         .order_by(User.created_at.desc())
         .limit(200)
     )
