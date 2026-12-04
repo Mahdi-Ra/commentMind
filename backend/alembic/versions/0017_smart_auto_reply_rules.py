@@ -32,7 +32,7 @@ def upgrade() -> None:
         "comments",
         ["site_id", "external_id"],
         unique=True,
-        postgresql_where=sa.text("external_id IS NOT NULL"),
+        postgresql_where=sa.text("external_id IS NOT NULL AND btrim(external_id) <> ''"),
     )
 
 
