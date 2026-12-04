@@ -16,8 +16,16 @@ class CMMIND_API {
      * Submit a comment to CommentMind for analysis
      */
     public function analyze_comment(array $comment_data): array|WP_Error {
+        $comment_id = (string) ($comment_data['comment_ID'] ?? '');
+        if ($comment_id === '') {
+            $comment_id = 'wp-pending-' . hash('sha256', implode('|', [
+                (string) ($comment_data['comment_post_ID'] ?? ''),
+                (string) ($comment_data['comment_content'] ?? ''),
+                (string) ($comment_data['comment_author_email'] ?? ''),
+            ]));
+        }
         $payload = [
-            'external_id'  => (string) ($comment_data['comment_ID'] ?? ''),
+            'external_id'  => $comment_id,
             'author_name'  => $comment_data['comment_author'] ?? '',
             'author_email' => $comment_data['comment_author_email'] ?? '',
             'content'      => $comment_data['comment_content'] ?? '',

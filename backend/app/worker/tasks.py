@@ -113,6 +113,9 @@ async def _run(task, comment_id: str, site_id: str) -> dict:
     from app.services.comment_service import determine_comment_status
     from app.services.embedding_service import get_relevant_chunk_matches
     from app.services.reply_quality_service import evaluate_reply_quality
+    from app.services.automation_service import evaluate_automation
+    from app.services.audit_service import write_audit_log
+    from app.services.email_service import send_automation_owner_notification
     from app.services.search_console_service import get_page_query_context
 
     async with AsyncSessionLocal() as db:
@@ -123,6 +126,8 @@ async def _run(task, comment_id: str, site_id: str) -> dict:
             if not comment:
                 logger.error("Comment %s not found", comment_id)
                 return {"error": "comment_not_found"}
+            if comment.processed_at:
+                return {"comment_id": comment_id, "status": comment.status, "skipped": "already_processed"}
 
             # Load site
             result = await db.execute(select(Site).where(Site.id == site_id))
@@ -152,6 +157,13 @@ async def _run(task, comment_id: str, site_id: str) -> dict:
 
             # Determine final status
             status, spam_score = determine_comment_status(site, analysis)
+            analysis.update(evaluate_automation(site, analysis, status))
+            analysis["notify_owner"] = bool(
+                site.automation_notify_owner
+                and analysis.get("automation_decision") in {"escalate", "require_approval", "mark_for_review"}
+            )
+            if analysis.get("automation_decision") == "auto_reply":
+                status = "replied"
             moderation_confidence = spam_score if status == "spam" else max(
                 0.0,
                 min(1.0, float(analysis.get("approval_confidence", 1 - spam_score))),
@@ -177,12 +189,40 @@ async def _run(task, comment_id: str, site_id: str) -> dict:
             comment.reply_safety_reason = analysis.get("reply_safety_reason")
             comment.evidence_references = analysis.get("evidence_references")
             comment.reply_evaluation_version = analysis.get("reply_evaluation_version")
+            comment.automation_decision = analysis.get("automation_decision")
+            comment.automation_rule = analysis.get("automation_rule")
+            comment.automation_reason = analysis.get("automation_reason")
+            comment.automation_evaluation_version = analysis.get("automation_evaluation_version")
             comment.ai_reply = analysis.get("reply")
             comment.reply_sent = status == "replied"
             now = datetime.now(timezone.utc).replace(tzinfo=None)
             comment.reply_sent_at = now if status == "replied" else None
             comment.processing_time_ms = analysis.get("processing_time_ms")
             comment.processed_at = now
+            await write_audit_log(
+                db,
+                action="comment.automation_evaluated",
+                site_id=site.id,
+                target_type="comment",
+                target_id=comment.id,
+                metadata={
+                    "decision": analysis.get("automation_decision"),
+                    "rule": analysis.get("automation_rule"),
+                    "reason": analysis.get("automation_reason"),
+                    "publication_result": "published" if status == "replied" else "not_published",
+                    "classifier_version": analysis.get("classifier_version"),
+                    "reply_evaluation_version": analysis.get("reply_evaluation_version"),
+                    "automation_evaluation_version": analysis.get("automation_evaluation_version"),
+                    "owner_notified": analysis.get("notify_owner"),
+                },
+            )
+            if analysis.get("notify_owner") and site.owner:
+                send_automation_owner_notification(
+                    site.owner.email,
+                    site.name,
+                    analysis.get("automation_decision") or "review",
+                    analysis.get("automation_reason") or "A comment needs your attention.",
+                )
 
             await db.commit()
 
@@ -202,6 +242,7 @@ async def _run(task, comment_id: str, site_id: str) -> dict:
                 "intent_confidence": analysis.get("intent_confidence"),
                 "reply_confidence": analysis.get("reply_confidence"),
                 "reply_safety_state": analysis.get("reply_safety_state"),
+                "automation_decision": analysis.get("automation_decision"),
             }
 
         except Exception as exc:

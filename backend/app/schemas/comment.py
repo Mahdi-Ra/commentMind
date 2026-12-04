@@ -77,6 +77,10 @@ class CommentResult(BaseModel):
     reply_safety_reason: Optional[str] = None
     evidence_references: list[KnowledgeEvidence] = Field(default_factory=list)
     reply_evaluation_version: Optional[str] = None
+    automation_decision: Optional[str] = None
+    automation_rule: Optional[str] = None
+    automation_reason: Optional[str] = None
+    automation_evaluation_version: Optional[str] = None
 
 
 class CommentOut(BaseModel):
@@ -107,6 +111,10 @@ class CommentOut(BaseModel):
     reply_safety_reason: Optional[str]
     evidence_references: list[KnowledgeEvidence] | None
     reply_evaluation_version: Optional[str]
+    automation_decision: Optional[str]
+    automation_rule: Optional[str]
+    automation_reason: Optional[str]
+    automation_evaluation_version: Optional[str]
     ai_reply: Optional[str]
     reply_sent: bool
     created_at: datetime

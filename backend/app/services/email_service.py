@@ -112,6 +112,22 @@ def send_admin_payment_submitted_notification(
     return all(results)
 
 
+def send_automation_owner_notification(
+    email: str,
+    site_name: str,
+    decision: str,
+    reason: str,
+) -> bool:
+    return _send_email(
+        email,
+        f"CommentMind automation: {decision.replace('_', ' ').title()}",
+        f"CommentMind applied an automation decision for {site_name}.\n\n"
+        f"Decision: {decision.replace('_', ' ')}\n"
+        f"Reason: {reason}\n\n"
+        f"Review the comment: {settings.FRONTEND_BASE_URL}/dashboard",
+    )
+
+
 def send_welcome_email(email: str) -> bool:
     return _send_email(
         email,

@@ -1,3 +1,4 @@
+import json
 from datetime import datetime, timezone
 
 from fastapi import APIRouter, Depends, Query
@@ -15,6 +16,7 @@ from app.services.site_service import get_user_sites, get_site
 from app.services.audit_service import write_audit_log
 from app.services.insight_service import InsightScope, build_insights
 from app.models.professional import CommentFeedback
+from app.models.audit import AuditLog
 
 router = APIRouter(tags=["Comments"])
 
@@ -56,6 +58,16 @@ class InsightSummary(BaseModel):
     review_queue: list[dict]
     risk_radar: dict
     weekly_report: dict
+
+
+class AutomationAuditOut(BaseModel):
+    id: str
+    comment_id: str | None
+    decision: str | None
+    rule: str | None
+    reason: str | None
+    publication_result: str | None
+    created_at: datetime
 
 
 # ─── Dashboard endpoints (authenticated via JWT) ───────────────────────────
@@ -100,6 +112,34 @@ async def stats(
 ):
     await get_site(db, site_id, current_user.id)
     return await get_comment_stats(db, site_id)
+
+
+@router.get("/sites/{site_id}/automation-audit", response_model=list[AutomationAuditOut])
+async def automation_audit(
+    site_id: str,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_customer_user),
+):
+    await get_site(db, site_id, current_user.id)
+    result = await db.execute(
+        select(AuditLog)
+        .where(AuditLog.site_id == site_id, AuditLog.action == "comment.automation_evaluated")
+        .order_by(desc(AuditLog.created_at))
+        .limit(200)
+    )
+    rows = result.scalars().all()
+    return [
+        AutomationAuditOut(
+            id=row.id,
+            comment_id=row.target_id,
+            decision=(metadata := json.loads(row.metadata_json or "{}")).get("decision"),
+            rule=metadata.get("rule"),
+            reason=metadata.get("reason"),
+            publication_result=metadata.get("publication_result"),
+            created_at=row.created_at,
+        )
+        for row in rows
+    ]
 
 
 @router.get("/sites/{site_id}/analytics", response_model=AnalyticsSummary)

@@ -25,7 +25,7 @@ import { Tabs } from '@/components/ui/tabs'
 import { Toggle } from '@/components/ui/toggle'
 import { Spinner } from '@/components/ui/spinner'
 import { Label, Input, Select, Textarea } from '@/components/ui/input'
-import { TONE_OPTIONS, LANGUAGE_OPTIONS } from '@/lib/constants'
+import { INTENT_OPTIONS, LANGUAGE_OPTIONS, SENTIMENT_OPTIONS, TONE_OPTIONS } from '@/lib/constants'
 import { IntegrationTab } from '@/components/sites/integration-tab'
 import { SearchConsoleTab } from '@/components/sites/search-console-tab'
 
@@ -41,6 +41,12 @@ interface Site {
   auto_spam: boolean
   spam_threshold: number
   approve_threshold: number
+  automation_mode: 'manual_only' | 'suggest_replies' | 'safe_auto_reply'
+  automation_confidence_threshold: number
+  automation_allowed_intents?: string[]
+  automation_allowed_sentiments?: string[]
+  automation_escalate_complaints: boolean
+  automation_notify_owner: boolean
 }
 
 interface KnowledgeChunk {
@@ -113,6 +119,12 @@ export default function SiteSettingsPage() {
         auto_spam: site.auto_spam,
         spam_threshold: site.spam_threshold,
         approve_threshold: site.approve_threshold,
+        automation_mode: site.automation_mode,
+        automation_confidence_threshold: site.automation_confidence_threshold,
+        automation_allowed_intents: site.automation_allowed_intents || [],
+        automation_allowed_sentiments: site.automation_allowed_sentiments || [],
+        automation_escalate_complaints: site.automation_escalate_complaints,
+        automation_notify_owner: site.automation_notify_owner,
       })
       toast.success('Settings saved')
     } catch {
@@ -244,6 +256,34 @@ export default function SiteSettingsPage() {
                       required
                     />
                   </div>
+                </div>
+              </Card>
+
+              <Card>
+                <h3 className="text-sm font-semibold text-slate-900">Reply automation</h3>
+                <p className="mt-1 text-sm text-slate-500">Choose when CommentMind can publish a reply. Safety rules always override these preferences.</p>
+                <div className="mt-5 space-y-5">
+                  <div>
+                    <Label htmlFor="automation-mode">Automation mode</Label>
+                    <Select id="automation-mode" value={site.automation_mode} onChange={(e) => setSite((s) => (s ? { ...s, automation_mode: e.target.value as Site['automation_mode'] } : s))}>
+                      <option value="manual_only">Manual only</option>
+                      <option value="suggest_replies">Suggest replies</option>
+                      <option value="safe_auto_reply">Safe auto-reply</option>
+                    </Select>
+                  </div>
+                  {site.automation_mode === 'safe_auto_reply' && <>
+                    <div>
+                      <Label htmlFor="automation-threshold">Minimum reply confidence</Label>
+                      <Input id="automation-threshold" type="number" min="0.5" max="1" step="0.05" value={site.automation_confidence_threshold} onChange={(e) => setSite((s) => (s ? { ...s, automation_confidence_threshold: Number(e.target.value) } : s))} />
+                    </div>
+                    <AutomationChecklist label="Allowed intents" options={INTENT_OPTIONS} selected={site.automation_allowed_intents || []} onChange={(values) => setSite((s) => (s ? { ...s, automation_allowed_intents: values } : s))} />
+                    <AutomationChecklist label="Allowed sentiment" options={SENTIMENT_OPTIONS} selected={site.automation_allowed_sentiments || []} onChange={(values) => setSite((s) => (s ? { ...s, automation_allowed_sentiments: values } : s))} />
+                  </>}
+                  <div className="space-y-2">
+                    <Toggle checked={site.automation_escalate_complaints} onChange={(v) => setSite((s) => (s ? { ...s, automation_escalate_complaints: v } : s))} label="Escalate high-risk complaints" description="Never auto-reply to urgent complaints or order issues." />
+                    <Toggle checked={site.automation_notify_owner} onChange={(v) => setSite((s) => (s ? { ...s, automation_notify_owner: v } : s))} label="Notify account owner" description="Record a notification request when a comment is escalated or needs review." />
+                  </div>
+                  <p className="rounded-lg bg-slate-50 p-3 text-xs leading-5 text-slate-600">{automationPreview(site)}</p>
                 </div>
               </Card>
 
@@ -455,4 +495,16 @@ export default function SiteSettingsPage() {
       </div>
     </>
   )
+}
+
+function AutomationChecklist({ label, options, selected, onChange }: { label: string; options: readonly { value: string; label: string }[]; selected: string[]; onChange: (values: string[]) => void }) {
+  const toggle = (value: string) => onChange(selected.includes(value) ? selected.filter((item) => item !== value) : [...selected, value])
+  return <fieldset><legend className="text-sm font-medium text-slate-700">{label}</legend><div className="mt-2 flex flex-wrap gap-2">{options.map((option) => <label key={option.value} className="inline-flex items-center gap-2 rounded-md border border-slate-200 bg-white px-2.5 py-1.5 text-xs text-slate-600"><input type="checkbox" checked={selected.includes(option.value)} onChange={() => toggle(option.value)} />{option.label}</label>)}</div></fieldset>
+}
+
+function automationPreview(site: Site) {
+  if (site.automation_mode === 'manual_only') return 'Replies are analyzed and saved as suggestions. Nothing is published automatically.'
+  if (site.automation_mode === 'suggest_replies') return 'Reply suggestions are generated, but a team member must publish them.'
+  if (!site.automation_allowed_intents?.length) return 'Safe auto-reply is selected, but no intents are allowed yet. Comments will remain in review.'
+  return `Replies may publish only when they are approved, knowledge-supported, above ${Math.round(site.automation_confidence_threshold * 100)}% confidence, and match your allowlist.`
 }

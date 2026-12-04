@@ -18,6 +18,12 @@ async def create_site(db: AsyncSession, owner_id: str, payload: SiteCreate) -> t
         auto_reply=payload.auto_reply,
         auto_approve=payload.auto_approve,
         auto_spam=payload.auto_spam,
+        automation_mode=payload.automation_mode,
+        automation_confidence_threshold=payload.automation_confidence_threshold,
+        automation_allowed_intents=payload.automation_allowed_intents,
+        automation_allowed_sentiments=payload.automation_allowed_sentiments,
+        automation_escalate_complaints=payload.automation_escalate_complaints,
+        automation_notify_owner=payload.automation_notify_owner,
         api_key_hash=hash_api_key(api_key),
     )
     db.add(site)

@@ -67,6 +67,43 @@ async def submit_comment(
     # Enforce monthly comment quota based on site owner's plan
     await enforce_comment_limit(db, site.id, site.owner.plan if site.owner else "free")
 
+    # WordPress and other webhook sources may retry a delivery. Reuse the
+    # original decision instead of creating or publishing another reply.
+    if payload.external_id:
+        existing = (await db.execute(
+            select(Comment).where(
+                Comment.site_id == site.id,
+                Comment.external_id == payload.external_id,
+            )
+        )).scalar_one_or_none()
+        if existing:
+            return CommentResult(
+                comment_id=existing.id,
+                status=existing.status,
+                ai_reply=existing.ai_reply if existing.status == "replied" else None,
+                spam_score=existing.spam_score or 0.0,
+                intent=existing.intent,
+                intent_confidence=existing.intent_confidence,
+                intent_reason=existing.intent_reason,
+                classifier_version=existing.classifier_version,
+                sentiment=existing.sentiment,
+                sentiment_score=existing.sentiment_score,
+                urgency=existing.urgency,
+                detected_entities=existing.detected_entities or [],
+                moderation_confidence=existing.moderation_confidence,
+                moderation_reason=existing.moderation_reason,
+                reply_confidence=existing.reply_confidence,
+                knowledge_coverage=existing.knowledge_coverage,
+                reply_safety_state=existing.reply_safety_state,
+                reply_safety_reason=existing.reply_safety_reason,
+                evidence_references=existing.evidence_references or [],
+                reply_evaluation_version=existing.reply_evaluation_version,
+                automation_decision=existing.automation_decision,
+                automation_rule=existing.automation_rule,
+                automation_reason=existing.automation_reason,
+                automation_evaluation_version=existing.automation_evaluation_version,
+            )
+
     # Save comment immediately as "pending"
     comment = Comment(
         site_id=site.id,

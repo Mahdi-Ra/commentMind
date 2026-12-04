@@ -42,6 +42,10 @@ class Comment(Base):
     reply_safety_reason: Mapped[str] = mapped_column(Text, nullable=True)
     evidence_references: Mapped[list[dict] | None] = mapped_column(JSON, nullable=True)
     reply_evaluation_version: Mapped[str] = mapped_column(String, nullable=True)
+    automation_decision: Mapped[str] = mapped_column(String, nullable=True)
+    automation_rule: Mapped[str] = mapped_column(String, nullable=True)
+    automation_reason: Mapped[str] = mapped_column(Text, nullable=True)
+    automation_evaluation_version: Mapped[str] = mapped_column(String, nullable=True)
     
     # AI Reply
     ai_reply: Mapped[str] = mapped_column(Text, nullable=True)

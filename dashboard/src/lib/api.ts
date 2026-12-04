@@ -60,6 +60,12 @@ export const sitesApi = {
     auto_reply?: boolean
     auto_approve?: boolean
     auto_spam?: boolean
+    automation_mode?: 'manual_only' | 'suggest_replies' | 'safe_auto_reply'
+    automation_confidence_threshold?: number
+    automation_allowed_intents?: string[]
+    automation_allowed_sentiments?: string[]
+    automation_escalate_complaints?: boolean
+    automation_notify_owner?: boolean
   }) => api.post('/sites', data),
 
   update: (id: string, data: Record<string, unknown>) =>

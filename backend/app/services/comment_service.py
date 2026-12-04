@@ -10,6 +10,9 @@ from app.schemas.comment import CommentSubmit, CommentResult, CommentStats
 from app.services.ai_service import analyze_comment
 from app.services.embedding_service import get_relevant_chunk_matches
 from app.services.reply_quality_service import evaluate_reply_quality
+from app.services.automation_service import evaluate_automation
+from app.services.audit_service import write_audit_log
+from app.services.email_service import send_automation_owner_notification
 from app.services.search_console_service import get_page_query_context
 
 
@@ -25,8 +28,6 @@ def determine_comment_status(site: Site, analysis: dict) -> tuple[str, float]:
         return "spam", spam_score
 
     if site.auto_approve and approval_confidence >= site.approve_threshold:
-        if analysis.get("reply") and site.auto_reply and analysis.get("reply_safety_state") == "safe_to_auto_reply":
-            return "replied", spam_score
         return "approved", spam_score
 
     return "uncertain", spam_score
@@ -71,6 +72,13 @@ async def process_comment(
 
     # 3. Determine status
     status, spam_score = determine_comment_status(site, analysis)
+    analysis.update(evaluate_automation(site, analysis, status))
+    analysis["notify_owner"] = bool(
+        site.automation_notify_owner
+        and analysis.get("automation_decision") in {"escalate", "require_approval", "mark_for_review"}
+    )
+    if analysis.get("automation_decision") == "auto_reply":
+        status = "replied"
     moderation_confidence = spam_score if status == "spam" else max(
         0.0,
         min(1.0, float(analysis.get("approval_confidence", 1 - spam_score))),
@@ -101,6 +109,10 @@ async def process_comment(
         comment.reply_safety_reason = analysis.get("reply_safety_reason")
         comment.evidence_references = analysis.get("evidence_references")
         comment.reply_evaluation_version = analysis.get("reply_evaluation_version")
+        comment.automation_decision = analysis.get("automation_decision")
+        comment.automation_rule = analysis.get("automation_rule")
+        comment.automation_reason = analysis.get("automation_reason")
+        comment.automation_evaluation_version = analysis.get("automation_evaluation_version")
         comment.ai_reply = analysis.get("reply")
         comment.product_sku = payload.product_sku
         comment.product_price = payload.product_price
@@ -142,6 +154,10 @@ async def process_comment(
             reply_safety_reason=analysis.get("reply_safety_reason"),
             evidence_references=analysis.get("evidence_references"),
             reply_evaluation_version=analysis.get("reply_evaluation_version"),
+            automation_decision=analysis.get("automation_decision"),
+            automation_rule=analysis.get("automation_rule"),
+            automation_reason=analysis.get("automation_reason"),
+            automation_evaluation_version=analysis.get("automation_evaluation_version"),
             ai_reply=analysis.get("reply"),
             reply_sent=status == "replied",
             reply_sent_at=now if status == "replied" else None,
@@ -151,11 +167,35 @@ async def process_comment(
         db.add(comment)
 
     await db.flush()
+    await write_audit_log(
+        db,
+        action="comment.automation_evaluated",
+        site_id=site.id,
+        target_type="comment",
+        target_id=comment.id,
+        metadata={
+            "decision": analysis.get("automation_decision"),
+            "rule": analysis.get("automation_rule"),
+            "reason": analysis.get("automation_reason"),
+            "publication_result": "published" if status == "replied" else "not_published",
+            "classifier_version": analysis.get("classifier_version"),
+            "reply_evaluation_version": analysis.get("reply_evaluation_version"),
+            "automation_evaluation_version": analysis.get("automation_evaluation_version"),
+            "owner_notified": analysis.get("notify_owner"),
+        },
+    )
+    if analysis.get("notify_owner") and site.owner:
+        send_automation_owner_notification(
+            site.owner.email,
+            site.name,
+            analysis.get("automation_decision") or "review",
+            analysis.get("automation_reason") or "A comment needs your attention.",
+        )
 
     return CommentResult(
         comment_id=comment.id,
         status=status,
-        ai_reply=analysis.get("reply") if status in ("approved", "replied") else None,
+        ai_reply=analysis.get("reply") if status == "replied" else None,
         spam_score=spam_score,
         intent=analysis.get("intent"),
         intent_confidence=analysis.get("intent_confidence"),
@@ -173,6 +213,10 @@ async def process_comment(
         reply_safety_reason=analysis.get("reply_safety_reason"),
         evidence_references=analysis.get("evidence_references"),
         reply_evaluation_version=analysis.get("reply_evaluation_version"),
+        automation_decision=analysis.get("automation_decision"),
+        automation_rule=analysis.get("automation_rule"),
+        automation_reason=analysis.get("automation_reason"),
+        automation_evaluation_version=analysis.get("automation_evaluation_version"),
     )
 
 

@@ -17,6 +17,7 @@ import {
   STATUS_VARIANTS,
   INTENT_LABELS,
   INTENT_OPTIONS,
+  AUTOMATION_DECISION_LABELS,
   KNOWLEDGE_COVERAGE_LABELS,
   REPLY_SAFETY_LABELS,
   SENTIMENT_LABELS,
@@ -48,6 +49,9 @@ interface Comment {
   reply_safety_state?: string
   reply_safety_reason?: string
   evidence_references?: { chunk_id: string; source_name?: string; chunk_index: number; relevance: number }[]
+  automation_decision?: string
+  automation_rule?: string
+  automation_reason?: string
   ai_reply?: string
   reply_sent: boolean
   created_at: string
@@ -327,6 +331,12 @@ function CommentCard({
                   </ul>
                 </details>
               )}
+            </div>
+          )}
+          {c.automation_decision && (
+            <div className="mt-3 flex flex-wrap items-center gap-2 text-xs text-slate-600">
+              <Badge variant={c.automation_decision === 'auto_reply' ? 'success' : c.automation_decision === 'escalate' ? 'danger' : 'warning'}>{AUTOMATION_DECISION_LABELS[c.automation_decision] || c.automation_decision}</Badge>
+              {c.automation_reason && <span>{c.automation_reason}</span>}
             </div>
           )}
           {c.ai_reply && (

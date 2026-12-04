@@ -96,3 +96,12 @@ export const REPLY_SAFETY_LABELS: Record<string, string> = {
   insufficient_knowledge: 'Knowledge needed',
   sensitive_or_escalation_required: 'Escalate',
 }
+
+export const AUTOMATION_DECISION_LABELS: Record<string, string> = {
+  auto_reply: 'Replied automatically',
+  suggest_reply: 'Reply suggested',
+  require_approval: 'Approval required',
+  escalate: 'Escalated',
+  mark_for_review: 'Marked for review',
+  ignore: 'Ignored',
+}
