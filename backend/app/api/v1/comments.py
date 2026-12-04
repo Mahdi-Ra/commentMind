@@ -7,7 +7,7 @@ from sqlalchemy import select, desc, func, and_
 from app.core.database import get_db
 from app.models.comment import Comment
 from app.models.site import Site
-from app.schemas.comment import CommentModerateIn, CommentOut, CommentStats
+from app.schemas.comment import CommentModerateIn, CommentOut, CommentStats, SENTIMENT_TAXONOMY
 from app.services.comment_service import get_comment_stats
 from app.api.v1.deps import get_customer_user
 from app.models.user import User
@@ -66,6 +66,10 @@ async def list_comments(
     status: str | None = Query(None),
     risk: str | None = Query(None, pattern="^(high)$"),
     intent: str | None = Query(None, max_length=64),
+    sentiment: str | None = Query(
+        None,
+        pattern=f"^({'|'.join(SENTIMENT_TAXONOMY)})$",
+    ),
     page: int = Query(1, ge=1),
     limit: int = Query(20, ge=1, le=100),
     db: AsyncSession = Depends(get_db),
@@ -80,6 +84,8 @@ async def list_comments(
         query = query.where(Comment.status == "spam", Comment.spam_score >= 0.85)
     if intent:
         query = query.where(Comment.intent == intent)
+    if sentiment:
+        query = query.where(Comment.sentiment == sentiment)
     query = query.offset((page - 1) * limit).limit(limit)
 
     result = await db.execute(query)

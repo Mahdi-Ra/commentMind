@@ -17,6 +17,8 @@ import {
   STATUS_VARIANTS,
   INTENT_LABELS,
   INTENT_OPTIONS,
+  SENTIMENT_LABELS,
+  SENTIMENT_OPTIONS,
   URGENCY_LABELS,
 } from '@/lib/constants'
 import { cn } from '@/lib/cn'
@@ -30,6 +32,7 @@ interface Comment {
   intent?: string
   intent_confidence?: number
   intent_reason?: string
+  classifier_version?: string
   spam_score?: number
   moderation_confidence?: number
   moderation_reason?: string
@@ -70,6 +73,7 @@ export default function CommentsPage() {
   const [status, setStatus] = useState('')
   const [risk, setRisk] = useState<'high' | undefined>()
   const [intent, setIntent] = useState('')
+  const [sentiment, setSentiment] = useState('')
   const [page, setPage] = useState(1)
   const [loading, setLoading] = useState(false)
   const [stats, setStats] = useState<Stats | null>(null)
@@ -77,7 +81,7 @@ export default function CommentsPage() {
   useEffect(() => {
     load()
     loadStats()
-  }, [id, status, risk, intent, page])
+  }, [id, status, risk, intent, sentiment, page])
 
   const load = async () => {
     setLoading(true)
@@ -86,6 +90,7 @@ export default function CommentsPage() {
         status: status || undefined,
         risk,
         intent: intent || undefined,
+        sentiment: sentiment || undefined,
         page,
         limit: 20,
       })
@@ -187,6 +192,17 @@ export default function CommentsPage() {
               {INTENT_OPTIONS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
             </select>
           </label>
+          <label className="flex h-9 items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-600">
+            <span className="sr-only">Filter by sentiment</span>
+            <select
+              value={sentiment}
+              onChange={(event) => { setSentiment(event.target.value); setPage(1) }}
+              className="min-w-28 bg-transparent text-sm outline-none"
+            >
+              <option value="">All sentiment</option>
+              {SENTIMENT_OPTIONS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+            </select>
+          </label>
         </div>
 
         {loading ? (
@@ -196,7 +212,7 @@ export default function CommentsPage() {
             icon={MessageSquare}
             title="No comments found"
             description={
-              status
+              status || intent || sentiment
                 ? 'Try a different filter or check back when new comments arrive.'
                 : 'Comments will appear here once your site integration sends them.'
             }
@@ -267,7 +283,7 @@ function CommentCard({
               <Badge variant="neutral">{INTENT_LABELS[c.intent] || c.intent}</Badge>
             )}
             {c.urgency && c.urgency !== 'normal' && <Badge variant={c.urgency === 'high' ? 'warning' : 'neutral'}>{URGENCY_LABELS[c.urgency] || c.urgency}</Badge>}
-            {c.sentiment && <Badge variant="neutral">{c.sentiment}</Badge>}
+            {c.sentiment && <Badge variant="neutral">{SENTIMENT_LABELS[c.sentiment] || c.sentiment}</Badge>}
             {c.spam_score !== undefined && c.spam_score !== null && (
               <span className="text-xs text-slate-400">
                 Spam {Math.round(c.spam_score * 100)}%

@@ -19,6 +19,15 @@ INTENT_TAXONOMY = (
     "other",
 )
 
+SENTIMENT_TAXONOMY = (
+    "positive",
+    "neutral",
+    "negative",
+    "mixed",
+)
+
+CLASSIFIER_VERSION = "intent-v1.1"
+
 
 class DetectedEntity(BaseModel):
     type: Literal["product", "price", "quantity", "order_reference", "delivery"]
@@ -48,6 +57,7 @@ class CommentResult(BaseModel):
     intent: Optional[str] = None
     intent_confidence: Optional[float] = None
     intent_reason: Optional[str] = None
+    classifier_version: Optional[str] = None
     sentiment: Optional[str] = None
     sentiment_score: Optional[float] = None
     urgency: Optional[str] = None
@@ -69,6 +79,7 @@ class CommentOut(BaseModel):
     intent: Optional[str]
     intent_confidence: Optional[float]
     intent_reason: Optional[str]
+    classifier_version: Optional[str]
     spam_score: Optional[float]
     moderation_confidence: Optional[float]
     moderation_reason: Optional[str]

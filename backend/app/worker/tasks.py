@@ -160,6 +160,7 @@ async def _run(task, comment_id: str, site_id: str) -> dict:
             comment.intent = analysis.get("intent")
             comment.intent_confidence = analysis.get("intent_confidence")
             comment.intent_reason = analysis.get("intent_reason")
+            comment.classifier_version = analysis.get("classifier_version")
             comment.spam_score = spam_score
             comment.moderation_confidence = moderation_confidence
             comment.moderation_reason = analysis.get("moderation_reason")

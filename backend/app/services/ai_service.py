@@ -4,7 +4,7 @@ import time
 from typing import Any, Optional
 from openai import AsyncOpenAI
 from app.core.config import settings
-from app.schemas.comment import INTENT_TAXONOMY
+from app.schemas.comment import CLASSIFIER_VERSION, INTENT_TAXONOMY, SENTIMENT_TAXONOMY
 
 client = AsyncOpenAI(api_key=settings.OPENAI_API_KEY)
 
@@ -17,7 +17,7 @@ TONE_MAP = {
 logger = logging.getLogger(__name__)
 
 INTENT_LABELS = list(INTENT_TAXONOMY)
-SENTIMENT_LABELS = ["positive", "negative", "neutral"]
+SENTIMENT_LABELS = list(SENTIMENT_TAXONOMY)
 URGENCY_LABELS = ["low", "normal", "high"]
 ENTITY_TYPES = {"product", "price", "quantity", "order_reference", "delivery"}
 
@@ -67,7 +67,7 @@ Return exactly this JSON shape with no extra text:
   "intent": <one controlled intent category>,
   "intent_confidence": <number between 0 and 1 for classification confidence only>,
   "intent_reason": <short explanation of why this intent fits>,
-  "sentiment": <"positive"|"negative"|"neutral">,
+  "sentiment": <"positive"|"neutral"|"negative"|"mixed">,
   "sentiment_score": <number between -1 and 1; negative is unfavorable, positive is favorable>,
   "urgency": <"low"|"normal"|"high">,
   "detected_entities": <array of {"type": "product"|"price"|"quantity"|"order_reference"|"delivery", "value": "explicit text from the comment"}>,
@@ -137,6 +137,7 @@ def _normalize_analysis(raw: dict[str, Any], processing_time_ms: int) -> dict:
         "intent": intent,
         "intent_confidence": _clamp(raw.get("intent_confidence"), 0.0),
         "intent_reason": _short_text(raw.get("intent_reason"), "The intent could not be determined with confidence."),
+        "classifier_version": CLASSIFIER_VERSION,
         "sentiment": sentiment,
         "sentiment_score": _clamp(raw.get("sentiment_score"), 0.0, -1.0, 1.0),
         "urgency": urgency,
@@ -155,6 +156,7 @@ def _fallback_analysis(processing_time_ms: int) -> dict:
         "intent": "other",
         "intent_confidence": 0.0,
         "intent_reason": "AI analysis was unavailable.",
+        "classifier_version": CLASSIFIER_VERSION,
         "sentiment": "neutral",
         "sentiment_score": 0.0,
         "urgency": "normal",
@@ -206,6 +208,7 @@ def _build_system_prompt(
 - Lower intent_confidence for ambiguous comments. Use other when genuinely unclear.
 - Do not infer products, prices, quantities, order IDs, or delivery facts. Include detected_entities only when the visitor explicitly wrote them.
 - Use high urgency only for time-sensitive order problems, safety concerns, or an explicit urgent request.
+- Use mixed sentiment only when the comment clearly contains both favorable and unfavorable sentiment. Otherwise select the dominant sentiment.
 
 ## Reply tone: {tone_desc}
 ## Reply language: {lang_desc}

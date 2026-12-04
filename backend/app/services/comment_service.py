@@ -84,6 +84,7 @@ async def process_comment(
         comment.intent = analysis.get("intent")
         comment.intent_confidence = analysis.get("intent_confidence")
         comment.intent_reason = analysis.get("intent_reason")
+        comment.classifier_version = analysis.get("classifier_version")
         comment.spam_score = spam_score
         comment.moderation_confidence = moderation_confidence
         comment.moderation_reason = analysis.get("moderation_reason")
@@ -118,6 +119,7 @@ async def process_comment(
             intent=analysis.get("intent"),
             intent_confidence=analysis.get("intent_confidence"),
             intent_reason=analysis.get("intent_reason"),
+            classifier_version=analysis.get("classifier_version"),
             spam_score=spam_score,
             moderation_confidence=moderation_confidence,
             moderation_reason=analysis.get("moderation_reason"),
@@ -144,6 +146,7 @@ async def process_comment(
         intent=analysis.get("intent"),
         intent_confidence=analysis.get("intent_confidence"),
         intent_reason=analysis.get("intent_reason"),
+        classifier_version=analysis.get("classifier_version"),
         sentiment=analysis.get("sentiment"),
         sentiment_score=analysis.get("sentiment_score"),
         urgency=analysis.get("urgency"),

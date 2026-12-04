@@ -76,7 +76,7 @@ export const sitesApi = {
 
 // ─── Comments ────────────────────────────────────────────────────────────────
 export const commentsApi = {
-  list: (siteId: string, params?: { status?: string; risk?: 'high'; intent?: string; page?: number; limit?: number }) =>
+  list: (siteId: string, params?: { status?: string; risk?: 'high'; intent?: string; sentiment?: string; page?: number; limit?: number }) =>
     api.get(`/sites/${siteId}/comments`, { params }),
 
   stats: (siteId: string) =>

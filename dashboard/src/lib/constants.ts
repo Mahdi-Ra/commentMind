@@ -68,3 +68,17 @@ export const URGENCY_LABELS: Record<string, string> = {
   normal: 'Normal urgency',
   high: 'High urgency',
 }
+
+export const SENTIMENT_LABELS: Record<string, string> = {
+  positive: 'Positive',
+  neutral: 'Neutral',
+  negative: 'Negative',
+  mixed: 'Mixed',
+}
+
+export const SENTIMENT_OPTIONS = [
+  { value: 'positive', label: 'Positive' },
+  { value: 'neutral', label: 'Neutral' },
+  { value: 'negative', label: 'Negative' },
+  { value: 'mixed', label: 'Mixed' },
+] as const

@@ -24,14 +24,15 @@ class Comment(Base):
     
     # AI Analysis
     status: Mapped[str] = mapped_column(String, default="pending")  # pending, approved, spam, replied, uncertain
-    intent: Mapped[str] = mapped_column(String, nullable=True)  # question, complaint, praise, spam, other
+    intent: Mapped[str] = mapped_column(String, nullable=True)
     intent_confidence: Mapped[float] = mapped_column(Float, nullable=True)
     intent_reason: Mapped[str] = mapped_column(Text, nullable=True)
+    classifier_version: Mapped[str] = mapped_column(String, nullable=True)
     spam_score: Mapped[float] = mapped_column(Float, nullable=True)
     moderation_confidence: Mapped[float] = mapped_column(Float, nullable=True)
     moderation_reason: Mapped[str] = mapped_column(Text, nullable=True)
     decision_source: Mapped[str] = mapped_column(String, default="ai", nullable=False)  # ai, manual
-    sentiment: Mapped[str] = mapped_column(String, nullable=True)  # positive, negative, neutral
+    sentiment: Mapped[str] = mapped_column(String, nullable=True)  # positive, neutral, negative, mixed
     sentiment_score: Mapped[float] = mapped_column(Float, nullable=True)
     urgency: Mapped[str] = mapped_column(String, nullable=True)  # low, normal, high
     detected_entities: Mapped[list[dict] | None] = mapped_column(JSON, nullable=True)
