@@ -11,7 +11,11 @@ from app.core.config import settings
 from app.core.security import decode_token, get_password_hash, verify_password, create_access_token
 from app.core.plans import plan_info
 from app.models.user import User
-from app.services.email_service import send_password_reset_email, send_verification_email
+from app.services.email_service import (
+    send_admin_signup_notification,
+    send_password_reset_email,
+    send_verification_email,
+)
 from app.schemas.auth import (
     PasswordResetConfirm,
     EmailVerificationConfirm,
@@ -94,6 +98,7 @@ async def register(
     )
     verification_url = f"{settings.FRONTEND_BASE_URL}/auth?{urlencode({'verify_token': verification_token})}"
     background_tasks.add_task(send_verification_email, user.email, verification_url)
+    background_tasks.add_task(send_admin_signup_notification, user.email, user.full_name)
 
     token = create_access_token({"sub": user.id, "av": user.auth_version})
     return Token(access_token=token)

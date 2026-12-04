@@ -12,7 +12,10 @@ from app.services.billing_service import (
     start_trial,
     submit_payment_tx,
 )
-from app.services.email_service import send_trial_started_email
+from app.services.email_service import (
+    send_admin_payment_submitted_notification,
+    send_trial_started_email,
+)
 
 router = APIRouter(prefix="/billing", tags=["Billing"])
 
@@ -63,10 +66,24 @@ async def start_free_trial(
 async def submit_payment(
     payment_id: str,
     payload: PaymentSubmit,
+    background_tasks: BackgroundTasks,
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_customer_user),
 ):
-    return await submit_payment_tx(db, current_user, payment_id, payload)
+    payment, notify_admin = await submit_payment_tx(db, current_user, payment_id, payload)
+    if notify_admin:
+        background_tasks.add_task(
+            send_admin_payment_submitted_notification,
+            current_user.email,
+            current_user.full_name,
+            payment.plan,
+            payment.billing_cycle,
+            payment.amount,
+            payment.currency,
+            payment.network,
+            payment.tx_hash or "Not provided",
+        )
+    return payment
 
 
 @router.post("/payments/{payment_id}/confirm", response_model=PaymentOut)

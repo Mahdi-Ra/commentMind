@@ -125,7 +125,7 @@ async def submit_payment_tx(
     user: User,
     payment_id: str,
     payload: PaymentSubmit,
-) -> PaymentIntent:
+) -> tuple[PaymentIntent, bool]:
     result = await db.execute(
         select(PaymentIntent).where(
             PaymentIntent.id == payment_id,
@@ -136,8 +136,9 @@ async def submit_payment_tx(
     if not payment:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Payment not found")
     if payment.status == "confirmed":
-        return payment
+        return payment, False
 
+    notify_admin = payment.status != "submitted"
     payment.status = "submitted"
     payment.tx_hash = payload.tx_hash.strip()
     payment.note = payload.note
@@ -150,7 +151,7 @@ async def submit_payment_tx(
         target_id=payment.id,
         metadata={"tx_hash": payment.tx_hash},
     )
-    return payment
+    return payment, notify_admin
 
 
 async def get_user_payments(db: AsyncSession, user_id: str) -> list[PaymentIntent]:

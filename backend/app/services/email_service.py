@@ -12,6 +12,15 @@ def smtp_configured() -> bool:
     return bool(settings.SMTP_HOST and settings.SMTP_FROM_EMAIL)
 
 
+def admin_recipients() -> list[str]:
+    configured_emails = settings.ADMIN_EMAILS or settings.PAYMENT_ADMIN_EMAILS
+    return list({
+        email.strip().lower()
+        for email in configured_emails.split(",")
+        if email.strip()
+    })
+
+
 def _send_email(email: str, subject: str, body: str) -> bool:
     if not smtp_configured():
         logger.warning("Transactional email requested for %s, but SMTP is not configured. Subject: %s", email, subject)
@@ -54,6 +63,53 @@ def send_verification_email(email: str, verification_url: str) -> bool:
         f"{verification_url}\n\n"
         "This link expires in 24 hours. If you did not create a CommentMind account, you can ignore this email.",
     )
+
+
+def send_admin_signup_notification(email: str, full_name: str | None) -> bool:
+    recipients = admin_recipients()
+    if not recipients:
+        logger.warning("New sign-up notification was skipped because no admin email is configured")
+        return False
+
+    display_name = full_name or "Not provided"
+    body = (
+        "A new CommentMind account was created.\n\n"
+        f"Name: {display_name}\n"
+        f"Email: {email}\n"
+        "Plan: Free\n"
+        "Email verification: Pending\n\n"
+        f"Open platform admin: {settings.FRONTEND_BASE_URL}/dashboard/admin"
+    )
+    results = [_send_email(recipient, "New CommentMind sign-up", body) for recipient in recipients]
+    return all(results)
+
+
+def send_admin_payment_submitted_notification(
+    customer_email: str,
+    customer_name: str | None,
+    plan: str,
+    billing_cycle: str,
+    amount: float,
+    currency: str,
+    network: str,
+    transaction_hash: str,
+) -> bool:
+    recipients = admin_recipients()
+    if not recipients:
+        logger.warning("Payment notification was skipped because no admin email is configured")
+        return False
+
+    display_name = customer_name or "Not provided"
+    body = (
+        "A customer submitted a payment for manual review.\n\n"
+        f"Customer: {display_name} <{customer_email}>\n"
+        f"Plan: {plan.title()} ({billing_cycle})\n"
+        f"Amount: {amount:g} {currency} on {network}\n"
+        f"Transaction hash: {transaction_hash}\n\n"
+        f"Review and confirm it in platform admin: {settings.FRONTEND_BASE_URL}/dashboard/admin"
+    )
+    results = [_send_email(recipient, "Payment submitted for CommentMind review", body) for recipient in recipients]
+    return all(results)
 
 
 def send_welcome_email(email: str) -> bool:
