@@ -17,7 +17,7 @@ FACTUAL_INTENTS = {
     "general_question",
 }
 SENSITIVE_PATTERN = re.compile(
-    r"\b(legal|lawyer|lawsuit|medical|diagnos|health|financial|bank|credit card|privacy|personal data|password|security breach)\b",
+    r"\b(legal\w*|lawyer\w*|lawsuit\w*|medic\w*|diagnos\w*|health\w*|financial\w*|bank\w*|credit[ -]card|privacy|personal data|password|security breach)\b",
     re.IGNORECASE,
 )
 
