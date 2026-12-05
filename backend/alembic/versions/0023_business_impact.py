@@ -14,8 +14,8 @@ depends_on = None
 
 def upgrade():
     op.add_column("users", sa.Column("manual_comment_handling_seconds", sa.Integer(), server_default="180", nullable=False))
-    op.create_index("ix_comments_site_automation_created_at", "comments", ["site_id", "automation_decision", "created_at"])
+    op.create_index("ix_comments_site_automation_processed_at", "comments", ["site_id", "automation_decision", "processed_at"])
 
 def downgrade():
-    op.drop_index("ix_comments_site_automation_created_at", table_name="comments")
+    op.drop_index("ix_comments_site_automation_processed_at", table_name="comments")
     op.drop_column("users", "manual_comment_handling_seconds")

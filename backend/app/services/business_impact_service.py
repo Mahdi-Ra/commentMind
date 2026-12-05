@@ -40,8 +40,10 @@ async def build_business_impact(db: AsyncSession, owner_id: str, manual_seconds:
     end = utcnow()
     start = end - timedelta(days=days)
     previous_start = start - timedelta(days=days)
-    current = [Comment.site.has(owner_id=owner_id), Comment.processed_at.is_not(None), Comment.created_at >= start, Comment.created_at < end]
-    previous = [Comment.site.has(owner_id=owner_id), Comment.processed_at.is_not(None), Comment.created_at >= previous_start, Comment.created_at < start]
+    # Business-impact periods are based on when CommentMind completed work, not when a
+    # platform first created the comment. A queued comment can cross a reporting boundary.
+    current = [Comment.site.has(owner_id=owner_id), Comment.processed_at >= start, Comment.processed_at < end]
+    previous = [Comment.site.has(owner_id=owner_id), Comment.processed_at >= previous_start, Comment.processed_at < start]
 
     total = await _count(db, Comment, current)
     previous_total = await _count(db, Comment, previous)
