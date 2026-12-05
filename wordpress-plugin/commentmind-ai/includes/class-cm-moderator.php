@@ -54,7 +54,10 @@ class CMMIND_Moderator {
 
         // Save the reply for comment_post, which runs in this same request after insert.
         if ($ai_reply && $this->settings->get('auto_reply')) {
-            $this->pending_replies[$this->comment_fingerprint($commentdata)] = $ai_reply;
+            $this->pending_replies[$this->comment_fingerprint($commentdata)] = [
+                'reply' => $ai_reply,
+                'commentmind_comment_id' => (string) ($result['comment_id'] ?? ''),
+            ];
         }
 
         return $commentdata;
@@ -83,12 +86,13 @@ class CMMIND_Moderator {
             return;
         }
 
-        $ai_reply = $this->pending_replies[$fingerprint] ?? null;
+        $pending_reply = $this->pending_replies[$fingerprint] ?? null;
         unset($this->pending_replies[$fingerprint]);
 
-        if (! $ai_reply) {
+        if (! is_array($pending_reply) || empty($pending_reply['reply'])) {
             return;
         }
+        $ai_reply = (string) $pending_reply['reply'];
 
         // Determine who posts the reply
         $reply_user_id = (int) $this->settings->get('reply_as_user');
@@ -103,7 +107,7 @@ class CMMIND_Moderator {
             }
         }
 
-        wp_insert_comment([
+        $reply_comment_id = wp_insert_comment([
             'comment_post_ID'      => $comment->comment_post_ID,
             'comment_parent'       => $comment_id,
             'comment_author'       => $reply_author,
@@ -112,6 +116,11 @@ class CMMIND_Moderator {
             'comment_approved'     => 1,
             'user_id'              => $reply_user_id,
         ]);
+        $this->api->report_publication(
+            (string) ($pending_reply['commentmind_comment_id'] ?? ''),
+            $reply_comment_id ? 'published' : 'failed',
+            $reply_comment_id ? (int) $reply_comment_id : null
+        );
     }
 
     private function comment_fingerprint(array $commentdata): string {

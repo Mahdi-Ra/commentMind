@@ -8,15 +8,15 @@ from app.models.knowledge_gap import KnowledgeGap
 from app.models.site import Site
 
 TOPICS = {
-    "international_shipping": ("International shipping", ("international", "germany", "shipping", "deliver abroad")),
-    "delivery_times": ("Delivery times", ("delivery", "shipping", "arrive", "how long")),
-    "return_policy": ("Return policy", ("return", "refund", "exchange")),
-    "warranty": ("Warranty", ("warranty", "guarantee")),
-    "compatibility": ("Product compatibility", ("compatible", "compatibility", "work with", "macos", "windows")),
-    "payment_methods": ("Payment methods", ("payment", "paypal", "card", "crypto")),
-    "availability": ("Availability", ("available", "stock", "sold out", "back in stock")),
-    "installation": ("Installation", ("install", "setup", "configure")),
-    "pricing": ("Pricing", ("price", "cost", "discount", "quote")),
+    "international_shipping": ("International shipping", ("international", "germany", "shipping", "deliver abroad", "ارسال بین المللی", "ارسال بین‌المللی", "شحن دولي", "uluslararası kargo", "internationaler versand")),
+    "delivery_times": ("Delivery times", ("delivery", "shipping", "arrive", "how long", "زمان ارسال", "کی میرسه", "مدة التوصيل", "teslimat süresi", "lieferzeit")),
+    "return_policy": ("Return policy", ("return", "refund", "exchange", "مرجوع", "بازگشت", "استرداد", "إرجاع", "iade", "rückgabe")),
+    "warranty": ("Warranty", ("warranty", "guarantee", "گارانتی", "ضمانت", "ضمان", "garanti", "garantie")),
+    "compatibility": ("Product compatibility", ("compatible", "compatibility", "work with", "macos", "windows", "سازگار", "کار میکند", "متوافق", "uyumlu", "kompatibel")),
+    "payment_methods": ("Payment methods", ("payment", "paypal", "card", "crypto", "پرداخت", "کارت", "دفع", "بطاقة", "ödeme", "kart", "zahlung")),
+    "availability": ("Availability", ("available", "stock", "sold out", "back in stock", "موجود", "ناموجود", "مخزون", "متوفر", "stok", "verfügbar")),
+    "installation": ("Installation", ("install", "setup", "configure", "نصب", "راه اندازی", "إعداد", "kurulum", "einrichtung")),
+    "pricing": ("Pricing", ("price", "cost", "discount", "quote", "قیمت", "هزینه", "تخفیف", "سعر", "تكلفة", "fiyat", "preis")),
 }
 
 

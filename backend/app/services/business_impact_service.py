@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from datetime import datetime, timedelta, timezone
 
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.comment import Comment
@@ -48,15 +48,26 @@ async def build_business_impact(db: AsyncSession, owner_id: str, manual_seconds:
     total = await _count(db, Comment, current)
     previous_total = await _count(db, Comment, previous)
     replies_generated = await _count(db, Comment, [*current, Comment.ai_reply.is_not(None)])
-    replies_published = await _count(db, Comment, [*current, Comment.reply_sent.is_(True)])
-    replies_approved = await _count(db, Comment, [*current, Comment.reply_sent.is_(True), Comment.decision_source == "manual"])
-    auto_replies = await _count(db, Comment, [*current, Comment.reply_sent.is_(True), Comment.automation_decision == "auto_reply", Comment.decision_source == "ai"])
+    replies_published = await _count(db, Comment, [*current, Comment.publication_state == "published"])
+    replies_approved = await _count(db, Comment, [*current, Comment.publication_state == "published", Comment.decision_source == "manual"])
+    auto_replies = await _count(db, Comment, [*current, Comment.publication_state == "published", Comment.automation_decision == "auto_reply", Comment.decision_source == "ai"])
     reply_eligible = await _count(db, Comment, [*current, Comment.ai_reply.is_not(None), Comment.status != "spam"])
     review_required = await _count(db, Comment, [*current, Comment.automation_decision.in_(("suggest_reply", "require_approval", "mark_for_review", "escalate"))])
     resolved = await _count(db, Comment, [*current, Comment.workflow_status == "resolved"])
-    failed_auto_reply = await _count(db, Comment, [*current, Comment.automation_decision == "auto_reply", Comment.reply_sent.is_(False)])
+    failed_auto_reply = await _count(db, Comment, [*current, Comment.automation_decision == "auto_reply", Comment.publication_state == "failed"])
     escalated = await _count(db, Comment, [*current, Comment.automation_decision == "escalate"])
-    automatically_handled = await _count(db, Comment, [*current, Comment.decision_source == "ai", Comment.status.in_(("approved", "spam", "replied"))])
+    automatically_handled = await _count(
+        db,
+        Comment,
+        [
+            *current,
+            Comment.decision_source == "ai",
+            or_(
+                Comment.status.in_(("approved", "spam")),
+                (Comment.status == "replied") & (Comment.publication_state == "published"),
+            ),
+        ],
+    )
 
     leads_conditions = [Lead.owner_id == owner_id, Lead.created_at >= start, Lead.created_at < end]
     leads_detected = await _count(db, Lead, leads_conditions)

@@ -53,6 +53,9 @@ class Comment(Base):
     ai_reply: Mapped[str] = mapped_column(Text, nullable=True)
     reply_sent: Mapped[bool] = mapped_column(Boolean, default=False)
     reply_sent_at: Mapped[DateTime] = mapped_column(DateTime, nullable=True)
+    # `reply_sent` is retained for backwards compatibility. Publication state is
+    # authoritative when an integration must confirm an external publish.
+    publication_state: Mapped[str] = mapped_column(String, default="unknown", nullable=False)
     
     # Meta
     processing_time_ms: Mapped[int] = mapped_column(Integer, nullable=True)

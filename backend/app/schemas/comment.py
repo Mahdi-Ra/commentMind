@@ -46,7 +46,7 @@ class CommentSubmit(BaseModel):
     external_id: Optional[str] = None
     author_name: Optional[str] = None
     author_email: Optional[str] = None
-    content: str
+    content: str = Field(min_length=1, max_length=5000)
     post_title: Optional[str] = None
     post_url: Optional[str] = None
     product_sku: Optional[str] = None
@@ -81,6 +81,11 @@ class CommentResult(BaseModel):
     automation_rule: Optional[str] = None
     automation_reason: Optional[str] = None
     automation_evaluation_version: Optional[str] = None
+
+
+class PublicationReport(BaseModel):
+    state: Literal["published", "failed"]
+    external_reply_id: Optional[str] = Field(None, max_length=255)
 
 
 class CommentOut(BaseModel):
@@ -119,6 +124,7 @@ class CommentOut(BaseModel):
     internal_note: Optional[str]
     ai_reply: Optional[str]
     reply_sent: bool
+    publication_state: str
     created_at: datetime
     processed_at: Optional[datetime]
 
@@ -135,5 +141,5 @@ class CommentStats(BaseModel):
 
 
 class CommentModerateIn(BaseModel):
-    action: str = Field(..., pattern="^(approve|spam|reply|pending|uncertain)$")
+    action: str = Field(..., pattern="^(approve|spam|reply|save_reply_draft|pending|uncertain)$")
     ai_reply: Optional[str] = None

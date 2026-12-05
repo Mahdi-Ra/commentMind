@@ -13,6 +13,7 @@ class Site(Base):
     name: Mapped[str] = mapped_column(String, nullable=False)
     domain: Mapped[str] = mapped_column(String, nullable=False)
     api_key_hash: Mapped[str] = mapped_column(String, unique=True, nullable=False)
+    widget_key_hash: Mapped[str | None] = mapped_column(String, unique=True, nullable=True)
 
     # AI Settings
     tone: Mapped[str] = mapped_column(String, default="friendly")  # formal, friendly, professional

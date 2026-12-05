@@ -35,7 +35,7 @@ class CMMIND_API {
         $payload = array_merge($payload, $this->product_context((int) ($comment_data['comment_post_ID'] ?? 0)));
 
         $response = wp_remote_post(
-            $this->api_url . '/api/v1/widget/comment?wait=true',
+            $this->api_url . '/api/v1/plugin/comment?wait=true',
             [
                 'timeout'     => $this->timeout,
                 'headers'     => [
@@ -63,6 +63,31 @@ class CMMIND_API {
         }
 
         return $data;
+    }
+
+    /**
+     * Confirm the actual WordPress publication result so CommentMind never
+     * reports an intended reply as externally published before it exists here.
+     */
+    public function report_publication(string $commentmind_comment_id, string $state, ?int $external_reply_id = null): void {
+        if ($commentmind_comment_id === '') {
+            return;
+        }
+        wp_remote_post(
+            $this->api_url . '/api/v1/plugin/comments/' . rawurlencode($commentmind_comment_id) . '/publication',
+            [
+                'timeout' => $this->timeout,
+                'headers' => [
+                    'Content-Type' => 'application/json',
+                    'Authorization' => 'Bearer ' . $this->api_key,
+                ],
+                'body' => wp_json_encode([
+                    'state' => $state,
+                    'external_reply_id' => $external_reply_id ? (string) $external_reply_id : null,
+                ]),
+                'data_format' => 'body',
+            ]
+        );
     }
 
     private function product_context(int $post_id): array {

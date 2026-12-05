@@ -2,12 +2,13 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
 from app.models.site import Site
 from app.schemas.site import SiteCreate, SiteUpdate
-from app.core.security import generate_api_key, hash_api_key
+from app.core.security import generate_api_key, generate_widget_key, hash_api_key
 from fastapi import HTTPException, status
 
 
-async def create_site(db: AsyncSession, owner_id: str, payload: SiteCreate) -> tuple[Site, str]:
+async def create_site(db: AsyncSession, owner_id: str, payload: SiteCreate) -> tuple[Site, str, str]:
     api_key = generate_api_key()
+    widget_key = generate_widget_key()
     site = Site(
         owner_id=owner_id,
         name=payload.name,
@@ -35,15 +36,22 @@ async def create_site(db: AsyncSession, owner_id: str, payload: SiteCreate) -> t
         automation_escalate_complaints=payload.automation_escalate_complaints,
         automation_notify_owner=payload.automation_notify_owner,
         api_key_hash=hash_api_key(api_key),
+        widget_key_hash=hash_api_key(widget_key),
     )
     db.add(site)
     await db.flush()
-    return site, api_key
+    return site, api_key, widget_key
 
 
 async def get_site_by_api_key(db: AsyncSession, api_key: str) -> Site | None:
     key_hash = hash_api_key(api_key)
     result = await db.execute(select(Site).where(Site.api_key_hash == key_hash))
+    return result.scalar_one_or_none()
+
+
+async def get_site_by_widget_key(db: AsyncSession, widget_key: str) -> Site | None:
+    key_hash = hash_api_key(widget_key)
+    result = await db.execute(select(Site).where(Site.widget_key_hash == key_hash))
     return result.scalar_one_or_none()
 
 
@@ -72,5 +80,12 @@ async def update_site(db: AsyncSession, site: Site, payload: SiteUpdate) -> Site
 async def regenerate_api_key(db: AsyncSession, site: Site) -> str:
     new_key = generate_api_key()
     site.api_key_hash = hash_api_key(new_key)
+    await db.flush()
+    return new_key
+
+
+async def regenerate_widget_key(db: AsyncSession, site: Site) -> str:
+    new_key = generate_widget_key()
+    site.widget_key_hash = hash_api_key(new_key)
     await db.flush()
     return new_key

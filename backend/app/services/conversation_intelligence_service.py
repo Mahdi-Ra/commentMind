@@ -3,6 +3,8 @@ from __future__ import annotations
 
 from datetime import datetime, timedelta, timezone
 
+from sqlalchemy.exc import IntegrityError
+
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -27,6 +29,14 @@ def change_percent(current: int, previous: int) -> float | None:
     if previous <= 0:
         return None
     return round(((current - previous) / previous) * 100, 1)
+
+
+def reporting_period(days: int, now: datetime | None = None) -> tuple[datetime, datetime, datetime]:
+    """Return stable UTC day boundaries for insight persistence and comparison."""
+    reference = now or utcnow()
+    end = (reference + timedelta(days=1)).replace(hour=0, minute=0, second=0, microsecond=0)
+    start = end - timedelta(days=days)
+    return start, end, start - timedelta(days=days)
 
 
 def insight_candidates(metrics: dict) -> list[dict]:
@@ -55,9 +65,9 @@ async def _count(db: AsyncSession, model, conditions: list) -> int:
 
 
 async def build_conversation_intelligence(db: AsyncSession, owner_id: str, days: int, site_id: str | None = None) -> dict:
-    end = utcnow()
-    start = end - timedelta(days=days)
-    previous_start = start - timedelta(days=days)
+    # Insight records have a daily period identity. A rolling timestamp caused a
+    # new "same" insight on every dashboard refresh and discarded its lifecycle.
+    start, end, previous_start = reporting_period(days)
     site_condition = [Comment.site_id == site_id] if site_id else []
     lead_site_condition = [Lead.site_id == site_id] if site_id else []
     gap_site_condition = [KnowledgeGap.site_id == site_id] if site_id else []
@@ -105,7 +115,23 @@ async def _upsert_insights(db: AsyncSession, owner_id: str, site_id: str, start:
             record = existing
         else:
             record = ConversationInsight(owner_id=owner_id, site_id=site_id, category=candidate["category"], topic=candidate["topic"], period_start=start, period_end=end, payload=candidate)
-            db.add(record)
-            await db.flush()
+            try:
+                async with db.begin_nested():
+                    db.add(record)
+                    await db.flush()
+            except IntegrityError:
+                # Another concurrent dashboard refresh inserted the same record.
+                record = await db.scalar(
+                    select(ConversationInsight).where(
+                        ConversationInsight.owner_id == owner_id,
+                        ConversationInsight.site_id == site_id,
+                        ConversationInsight.category == candidate["category"],
+                        ConversationInsight.topic == candidate["topic"],
+                        ConversationInsight.period_start == start,
+                        ConversationInsight.period_end == end,
+                    )
+                )
+                if record is None:
+                    raise
         result.append({"id": record.id, "status": record.status, **candidate})
     return result

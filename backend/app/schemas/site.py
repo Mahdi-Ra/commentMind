@@ -8,7 +8,7 @@ class SiteCreate(BaseModel):
     domain: str
     tone: str = "friendly"
     language: str = "en"
-    custom_instructions: Optional[str] = None
+    custom_instructions: Optional[str] = Field(None, max_length=4000)
     brand_formality: str = Field("balanced", pattern="^(casual|balanced|formal)$")
     brand_response_length: str = Field("short", pattern="^(short|medium|detailed)$")
     brand_emoji_usage: str = Field("sparingly", pattern="^(never|sparingly|freely)$")
@@ -35,7 +35,7 @@ class SiteUpdate(BaseModel):
     domain: Optional[str] = Field(None, min_length=1, max_length=255)
     tone: Optional[str] = None
     language: Optional[str] = None
-    custom_instructions: Optional[str] = None
+    custom_instructions: Optional[str] = Field(None, max_length=4000)
     brand_formality: Optional[str] = Field(None, pattern="^(casual|balanced|formal)$")
     brand_response_length: Optional[str] = Field(None, pattern="^(short|medium|detailed)$")
     brand_emoji_usage: Optional[str] = Field(None, pattern="^(never|sparingly|freely)$")
@@ -97,3 +97,4 @@ class SiteOut(BaseModel):
 
 class SiteWithKey(SiteOut):
     api_key: str  # Only shown on creation
+    widget_key: str  # Only shown on creation; safe to use in the browser widget

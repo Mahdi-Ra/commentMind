@@ -70,6 +70,14 @@ class ReplyQualityServiceTests(unittest.TestCase):
         )
         self.assertEqual(result["reply_safety_state"], "sensitive_or_escalation_required")
 
+    def test_supported_non_english_sensitive_comment_is_escalated(self):
+        result = evaluate_reply_quality(
+            "آیا این محصول برای بیماری من از نظر پزشکی ایمن است؟",
+            analysis(intent="product_inquiry"),
+            [match()],
+        )
+        self.assertEqual(result["reply_safety_state"], "sensitive_or_escalation_required")
+
     def test_configured_threshold_is_respected(self):
         with patch("app.services.reply_quality_service.settings.REPLY_SAFE_CONFIDENCE_THRESHOLD", 0.99):
             result = evaluate_reply_quality("How long is shipping to Germany?", analysis(), [match()])

@@ -155,7 +155,8 @@
   function render() {
     if (!shadow) return;
     var t = state.t;
-    var html = '<div class="cm-wrap" dir="ltr">';
+    var direction = state.lang === 'fa' || state.lang === 'ar' ? 'rtl' : 'ltr';
+    var html = '<div class="cm-wrap" dir="' + direction + '">';
 
     html += '<div class="cm-header"><h3 class="cm-title">' + esc(t.title) + '</h3>';
     html += '<span class="cm-badge">' + esc(t.powered) + '</span></div>';
@@ -299,7 +300,7 @@
     api('/config')
       .then(function (config) {
         state.config = config;
-        state.lang = 'en';
+        state.lang = config.language || 'en';
         state.t = i18n[state.lang] || i18n.en;
         return loadComments();
       })

@@ -74,6 +74,9 @@ export const sitesApi = {
   regenerateKey: (id: string) =>
     api.post(`/sites/${id}/regenerate-key`),
 
+  regenerateWidgetKey: (id: string) =>
+    api.post(`/sites/${id}/regenerate-widget-key`),
+
   getEmbed: (id: string) => api.get(`/sites/${id}/embed`),
 
   testConnection: (id: string, api_key: string) =>

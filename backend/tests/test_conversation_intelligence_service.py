@@ -1,6 +1,8 @@
 import unittest
 
-from app.services.conversation_intelligence_service import change_percent, insight_candidates
+from datetime import datetime
+
+from app.services.conversation_intelligence_service import change_percent, insight_candidates, reporting_period
 
 
 class ConversationIntelligenceTests(unittest.TestCase):
@@ -20,3 +22,8 @@ class ConversationIntelligenceTests(unittest.TestCase):
         self.assertTrue(any(item["topic"] == "unanswered_purchase_intent" for item in items))
         self.assertTrue(any(item["topic"] == "delivery_times" for item in items))
         self.assertTrue(any(item["topic"] == "rising_shipping_inquiry" for item in items))
+
+    def test_reporting_period_is_stable_within_a_day(self):
+        first = reporting_period(30, datetime(2026, 12, 5, 1, 2, 3))
+        second = reporting_period(30, datetime(2026, 12, 5, 23, 59, 59))
+        self.assertEqual(first, second)

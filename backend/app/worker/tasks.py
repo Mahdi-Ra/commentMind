@@ -110,7 +110,7 @@ async def _run(task, comment_id: str, site_id: str) -> dict:
     from app.models.site import Site
     from app.models.knowledge import KnowledgeChunk
     from app.services.ai_service import analyze_comment
-    from app.services.comment_service import determine_comment_status
+    from app.services.comment_service import _build_page_context, determine_comment_status
     from app.services.embedding_service import get_relevant_chunk_matches
     from app.services.reply_quality_service import evaluate_reply_quality
     from app.services.automation_service import evaluate_automation, workflow_for_decision
@@ -124,7 +124,7 @@ async def _run(task, comment_id: str, site_id: str) -> dict:
     async with AsyncSessionLocal() as db:
         try:
             # Load comment
-            result = await db.execute(select(Comment).where(Comment.id == comment_id))
+            result = await db.execute(select(Comment).where(Comment.id == comment_id).with_for_update())
             comment = result.scalar_one_or_none()
             if not comment:
                 logger.error("Comment %s not found", comment_id)
@@ -154,7 +154,7 @@ async def _run(task, comment_id: str, site_id: str) -> dict:
                 tone=site.tone,
                 language=site.language,
                 knowledge_context=knowledge_context,
-                page_context=search_context,
+                page_context=_build_page_context(comment, search_context),
                 custom_instructions=site.custom_instructions or "",
                 brand_voice_context=brand_voice_context,
             )
@@ -201,9 +201,11 @@ async def _run(task, comment_id: str, site_id: str) -> dict:
             comment.automation_evaluation_version = analysis.get("automation_evaluation_version")
             comment.workflow_status = workflow_status
             comment.ai_reply = analysis.get("reply")
-            comment.reply_sent = status == "replied"
+            is_external_publish = bool(comment.external_id and comment.external_id.startswith("wp-pending-"))
+            comment.publication_state = "pending" if status == "replied" and is_external_publish else ("published" if status == "replied" else "not_applicable")
+            comment.reply_sent = comment.publication_state == "published"
             now = datetime.now(timezone.utc).replace(tzinfo=None)
-            comment.reply_sent_at = now if status == "replied" else None
+            comment.reply_sent_at = now if comment.reply_sent else None
             comment.processing_time_ms = analysis.get("processing_time_ms")
             comment.processed_at = now
             lead = await create_lead_if_needed(db, site, comment, analysis)
@@ -218,7 +220,7 @@ async def _run(task, comment_id: str, site_id: str) -> dict:
                     "decision": analysis.get("automation_decision"),
                     "rule": analysis.get("automation_rule"),
                     "reason": analysis.get("automation_reason"),
-                    "publication_result": "published" if status == "replied" else "not_published",
+                    "publication_result": comment.publication_state,
                     "classifier_version": analysis.get("classifier_version"),
                     "reply_evaluation_version": analysis.get("reply_evaluation_version"),
                     "automation_evaluation_version": analysis.get("automation_evaluation_version"),

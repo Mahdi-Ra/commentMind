@@ -16,8 +16,14 @@ FACTUAL_INTENTS = {
     "technical_question",
     "general_question",
 }
+# Conservative multilingual safety terms for languages CommentMind supports.
+# They supplement, rather than replace, model classification before auto-reply.
 SENSITIVE_PATTERN = re.compile(
-    r"\b(legal\w*|lawyer\w*|lawsuit\w*|medic\w*|diagnos\w*|health\w*|financial\w*|bank\w*|credit[ -]card|privacy|personal data|password|security breach)\b",
+    r"\b(legal\w*|lawyer\w*|lawsuit\w*|medic\w*|diagnos\w*|health\w*|financial\w*|bank\w*|credit[ -]card|privacy|personal data|password|security breach|"
+    r"medizin\w*|gesundheit\w*|anwalt\w*|klage\w*|recht\w*|finanz\w*|bank\w*|passwort|"
+    r"sağlık\w*|tıbbi\w*|doktor\w*|hukuk\w*|avukat\w*|dava\w*|finans\w*|şifre|"
+    r"پزشک|پزشکی|بیماری|تشخیص|دارو|سلامت|حقوقی|وکیل|شکایت|قانون|مالی|بانک|رمز|اطلاعات شخصی|"
+    r"طبيب|طبية|مرض|تشخيص|دواء|صحة|قانوني|محامي|دعوى|مالي|بنك|كلمة المرور|بيانات شخصية)\b",
     re.IGNORECASE,
 )
 

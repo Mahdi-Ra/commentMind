@@ -4,7 +4,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from sqlalchemy import desc, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.api.v1.deps import get_site_from_api_key
+from app.api.v1.deps import get_site_from_widget_key
 from app.core.database import get_db
 from app.core.origin import origin_matches_domain
 from app.core.plans import enforce_comment_limit
@@ -19,7 +19,20 @@ router = APIRouter(prefix="/widget", tags=["Widget"])
 
 def _validate_origin(request: Request, site: Site) -> None:
     origin = request.headers.get("origin") or request.headers.get("referer")
-    if origin and not origin_matches_domain(origin, site.domain):
+    if origin and origin_matches_domain(origin, site.domain):
+        return
+
+    # Deprecated compatibility path for the WordPress plugin before v1.1.5.
+    # It sends its private key server-to-server and therefore has no browser
+    # Origin header. Browser widget traffic must always provide a matching
+    # origin and use a cmw_ widget key.
+    authorization = request.headers.get("authorization", "")
+    legacy_server_request = (
+        not origin
+        and authorization.startswith("Bearer cm_")
+        and request.query_params.get("wait") == "true"
+    )
+    if not legacy_server_request:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Origin not allowed for this site",
@@ -29,7 +42,7 @@ def _validate_origin(request: Request, site: Site) -> None:
 @router.get("/config", response_model=WidgetConfigOut)
 async def widget_config(
     request: Request,
-    site: Site = Depends(get_site_from_api_key),
+    site: Site = Depends(get_site_from_widget_key),
 ):
     _validate_origin(request, site)
     return WidgetConfigOut(
@@ -46,22 +59,20 @@ async def widget_config(
 @router.get("/ping", response_model=WidgetPingOut)
 async def widget_ping(
     request: Request,
-    site: Site = Depends(get_site_from_api_key),
+    site: Site = Depends(get_site_from_widget_key),
 ):
     _validate_origin(request, site)
     return WidgetPingOut(ok=True, site_name=site.name)
 
 
-@router.post("/comment", response_model=CommentResult)
-async def submit_comment(
+async def submit_comment_for_site(
     payload: CommentSubmit,
-    request: Request,
     wait: bool = Query(False, description="Process synchronously before returning"),
     db: AsyncSession = Depends(get_db),
-    site: Site = Depends(get_site_from_api_key),
+    site: Site | None = None,
 ):
-    _validate_origin(request, site)
-    await check_widget_rate_limit(site.id)
+    if site is None:
+        raise RuntimeError("A site is required for comment submission")
     site.last_connected_at = datetime.now(timezone.utc).replace(tzinfo=None)
 
     # Enforce monthly comment quota based on site owner's plan
@@ -152,6 +163,19 @@ async def submit_comment(
     )
 
 
+@router.post("/comment", response_model=CommentResult)
+async def submit_comment(
+    payload: CommentSubmit,
+    request: Request,
+    wait: bool = Query(False, description="Process synchronously before returning"),
+    db: AsyncSession = Depends(get_db),
+    site: Site = Depends(get_site_from_widget_key),
+):
+    _validate_origin(request, site)
+    await check_widget_rate_limit(site.id, request.client.host if request.client else "unknown")
+    return await submit_comment_for_site(payload, wait, db, site)
+
+
 async def _sync_process_inline(
     db: AsyncSession,
     site: Site,
@@ -181,7 +205,7 @@ async def list_public_comments(
     post_url: str = Query(..., min_length=1),
     limit: int = Query(50, ge=1, le=100),
     db: AsyncSession = Depends(get_db),
-    site: Site = Depends(get_site_from_api_key),
+    site: Site = Depends(get_site_from_widget_key),
 ):
     _validate_origin(request, site)
     result = await db.execute(

@@ -19,9 +19,11 @@ interface EmbedData {
 export function IntegrationTab({ siteId }: { siteId: string }) {
   const [embed, setEmbed] = useState<EmbedData | null>(null)
   const [apiKey, setApiKey] = useState('')
+  const [widgetKey, setWidgetKey] = useState('')
   const [snippet, setSnippet] = useState('')
   const [testing, setTesting] = useState(false)
   const [testOk, setTestOk] = useState<boolean | null>(null)
+  const [generatingWidgetKey, setGeneratingWidgetKey] = useState(false)
   const [shopDomain, setShopDomain] = useState('')
   const [shopify, setShopify] = useState<{ configured: boolean; connected: boolean; shop_domain?: string; product_count: number; last_synced_at?: string } | null>(null)
   const [shopifyLoading, setShopifyLoading] = useState(false)
@@ -84,14 +86,27 @@ export function IntegrationTab({ siteId }: { siteId: string }) {
 
   const buildSnippet = (key: string) => {
     if (!embed) return ''
-    return embed.snippet.replace('YOUR_API_KEY', key || 'YOUR_API_KEY')
+    return embed.snippet.replace('YOUR_WIDGET_KEY', key || 'YOUR_WIDGET_KEY')
   }
 
   useEffect(() => {
     if (embed) {
-      setSnippet(buildSnippet(apiKey))
+      setSnippet(buildSnippet(widgetKey))
     }
-  }, [apiKey, embed])
+  }, [widgetKey, embed])
+
+  const generateWidgetKey = async () => {
+    setGeneratingWidgetKey(true)
+    try {
+      const response = await sitesApi.regenerateWidgetKey(siteId)
+      setWidgetKey(response.data.widget_key)
+      toast.success('New public widget key created')
+    } catch {
+      toast.error('Could not create a widget key')
+    } finally {
+      setGeneratingWidgetKey(false)
+    }
+  }
 
   const handleCopy = async (text: string, label: string) => {
     await navigator.clipboard.writeText(text)
@@ -205,7 +220,7 @@ export function IntegrationTab({ siteId }: { siteId: string }) {
 
         <div className="space-y-4">
           <div>
-            <Label htmlFor="embed-api-key">API key (for snippet & test)</Label>
+            <Label htmlFor="embed-api-key">Private API key (WordPress plugin & test)</Label>
             <Input
               id="embed-api-key"
               type="password"
@@ -215,8 +230,26 @@ export function IntegrationTab({ siteId }: { siteId: string }) {
               className="font-mono text-sm"
             />
             <p className="mt-1 text-xs text-slate-400">
-              Use the key from the API Key tab. It is only stored in your browser for this page.
+              Use the private key from the API Key tab for the WordPress plugin. It is never included in the browser widget.
             </p>
+          </div>
+
+          <div>
+            <Label htmlFor="embed-widget-key">Public widget key</Label>
+            <div className="mt-1 flex flex-col gap-2 sm:flex-row">
+              <Input
+                id="embed-widget-key"
+                type="password"
+                value={widgetKey}
+                onChange={(e) => setWidgetKey(e.target.value)}
+                placeholder="cmw_..."
+                className="font-mono text-sm"
+              />
+              <Button type="button" variant="secondary" className="shrink-0" loading={generatingWidgetKey} onClick={generateWidgetKey}>
+                Generate widget key
+              </Button>
+            </div>
+            <p className="mt-1 text-xs text-slate-400">This key is limited to browser widget endpoints and is checked against your registered domain.</p>
           </div>
 
           <div className="flex flex-wrap gap-2">

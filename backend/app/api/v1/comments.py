@@ -212,27 +212,35 @@ async def moderate_comment(
         comment.status = "approved"
         comment.reply_sent = False
         comment.reply_sent_at = None
+        comment.publication_state = "not_applicable"
     elif payload.action == "spam":
         comment.status = "spam"
         comment.reply_sent = False
         comment.reply_sent_at = None
-    elif payload.action == "reply":
+        comment.publication_state = "not_applicable"
+    elif payload.action in {"reply", "save_reply_draft"}:
         if payload.ai_reply and payload.ai_reply.strip() != (comment.ai_reply or "").strip():
             learning_candidates = await create_learning_candidates_from_edit(
                 db, site, comment, payload.ai_reply
             )
-        comment.status = "replied"
+        # The dashboard cannot publish into a customer platform by itself. Keep
+        # edits as drafts until an integration confirms publication.
+        comment.status = "approved"
         comment.ai_reply = payload.ai_reply or comment.ai_reply
-        comment.reply_sent = True
-        comment.reply_sent_at = now
+        comment.reply_sent = False
+        comment.reply_sent_at = None
+        comment.publication_state = "not_applicable"
+        comment.workflow_status = "ai_suggested"
     elif payload.action == "pending":
         comment.status = "pending"
         comment.reply_sent = False
         comment.reply_sent_at = None
+        comment.publication_state = "not_applicable"
     else:
         comment.status = "uncertain"
         comment.reply_sent = False
         comment.reply_sent_at = None
+        comment.publication_state = "not_applicable"
 
     comment.decision_source = "manual"
     comment.processed_at = now

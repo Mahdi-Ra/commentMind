@@ -10,10 +10,10 @@ _memory: dict[str, list[float]] = defaultdict(list)
 _memory_lock = Lock()
 
 
-async def check_widget_rate_limit(site_id: str, limit: int | None = None) -> None:
-    """Per-site rate limit for widget endpoints (Redis with in-memory fallback)."""
+async def check_widget_rate_limit(site_id: str, client_ip: str = "unknown", limit: int | None = None) -> None:
+    """Bound traffic by both site and requester, including public widget traffic."""
     limit = limit or settings.WIDGET_RATE_LIMIT_PER_MINUTE
-    key = f"widget:rl:{site_id}"
+    keys = (f"widget:rl:site:{site_id}", f"widget:rl:ip:{site_id}:{client_ip}")
     now = time.time()
     window_start = now - 60
 
@@ -23,13 +23,15 @@ async def check_widget_rate_limit(site_id: str, limit: int | None = None) -> Non
         client = aioredis.from_url(settings.REDIS_URL, decode_responses=True)
         try:
             pipe = client.pipeline()
-            pipe.zremrangebyscore(key, 0, window_start)
-            pipe.zadd(key, {str(now): now})
-            pipe.zcard(key)
-            pipe.expire(key, 120)
+            for key in keys:
+                member = f"{now}:{client_ip}"
+                pipe.zremrangebyscore(key, 0, window_start)
+                pipe.zadd(key, {member: now})
+                pipe.zcard(key)
+                pipe.expire(key, 120)
             results = await pipe.execute()
-            count = results[2]
-            if count > limit:
+            counts = [results[index] for index in range(2, len(results), 4)]
+            if any(count > limit for count in counts):
                 raise HTTPException(
                     status_code=status.HTTP_429_TOO_MANY_REQUESTS,
                     detail="Rate limit exceeded. Please try again later.",
@@ -43,14 +45,15 @@ async def check_widget_rate_limit(site_id: str, limit: int | None = None) -> Non
         pass
 
     with _memory_lock:
-        hits = [t for t in _memory[site_id] if t > window_start]
-        if len(hits) >= limit:
-            raise HTTPException(
-                status_code=status.HTTP_429_TOO_MANY_REQUESTS,
-                detail="Rate limit exceeded. Please try again later.",
-            )
-        hits.append(now)
-        _memory[site_id] = hits
+        for key in keys:
+            hits = [t for t in _memory[key] if t > window_start]
+            if len(hits) >= limit:
+                raise HTTPException(
+                    status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+                    detail="Rate limit exceeded. Please try again later.",
+                )
+            hits.append(now)
+            _memory[key] = hits
 
 
 async def check_rate_limit(key: str, *, limit: int, window_seconds: int, message: str) -> None:

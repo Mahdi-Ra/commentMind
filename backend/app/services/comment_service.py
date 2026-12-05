@@ -125,8 +125,10 @@ async def process_comment(
         comment.product_price = payload.product_price
         comment.product_stock_status = payload.product_stock_status
         comment.product_context = payload.product_context
-        comment.reply_sent = status == "replied"
-        comment.reply_sent_at = now if status == "replied" else None
+        is_external_publish = bool(payload.external_id and payload.external_id.startswith("wp-pending-"))
+        comment.publication_state = "pending" if status == "replied" and is_external_publish else ("published" if status == "replied" else "not_applicable")
+        comment.reply_sent = comment.publication_state == "published"
+        comment.reply_sent_at = now if comment.reply_sent else None
         comment.processing_time_ms = analysis.get("processing_time_ms")
         comment.processed_at = now
     else:
@@ -167,8 +169,9 @@ async def process_comment(
             automation_evaluation_version=analysis.get("automation_evaluation_version"),
             workflow_status=workflow_status,
             ai_reply=analysis.get("reply"),
-            reply_sent=status == "replied",
-            reply_sent_at=now if status == "replied" else None,
+            publication_state="pending" if status == "replied" and payload.external_id and payload.external_id.startswith("wp-pending-") else ("published" if status == "replied" else "not_applicable"),
+            reply_sent=status == "replied" and not bool(payload.external_id and payload.external_id.startswith("wp-pending-")),
+            reply_sent_at=now if status == "replied" and not bool(payload.external_id and payload.external_id.startswith("wp-pending-")) else None,
             processing_time_ms=analysis.get("processing_time_ms"),
             processed_at=now,
         )
@@ -187,7 +190,7 @@ async def process_comment(
             "decision": analysis.get("automation_decision"),
             "rule": analysis.get("automation_rule"),
             "reason": analysis.get("automation_reason"),
-            "publication_result": "published" if status == "replied" else "not_published",
+            "publication_result": comment.publication_state,
             "classifier_version": analysis.get("classifier_version"),
             "reply_evaluation_version": analysis.get("reply_evaluation_version"),
             "automation_evaluation_version": analysis.get("automation_evaluation_version"),
@@ -205,8 +208,8 @@ async def process_comment(
         )
     if gap:
         await write_audit_log(db, action="knowledge_gap.detected", site_id=site.id, target_type="knowledge_gap", target_id=gap.id, metadata={"topic": gap.topic, "occurrences": gap.occurrence_count})
-        if lead.priority == "high" and site.owner:
-            send_high_priority_lead_notification(site.owner.email, site.name, lead.summary)
+    if lead and lead.priority == "high" and site.owner:
+        send_high_priority_lead_notification(site.owner.email, site.name, lead.summary)
     if analysis.get("notify_owner") and site.owner:
         send_automation_owner_notification(
             site.owner.email,

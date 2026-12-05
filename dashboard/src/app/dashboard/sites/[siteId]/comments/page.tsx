@@ -54,6 +54,7 @@ interface Comment {
   automation_reason?: string
   ai_reply?: string
   reply_sent: boolean
+  publication_state?: string
   created_at: string
 }
 
@@ -290,6 +291,8 @@ function CommentCard({
         <div className="min-w-0 flex-1">
           <div className="mb-3 flex flex-wrap items-center gap-2">
             <Badge variant={statusVariant}>{STATUS_LABELS[c.status] || c.status}</Badge>
+            {c.publication_state === 'pending' && <Badge variant="warning">Awaiting platform publish</Badge>}
+            {c.publication_state === 'failed' && <Badge variant="danger">Platform publish failed</Badge>}
             {c.intent && (
               <Badge variant="neutral">{INTENT_LABELS[c.intent] || c.intent}</Badge>
             )}
@@ -387,11 +390,11 @@ function CommentCard({
             {c.status !== 'spam' && <Button
               variant="outline"
               size="sm"
-              onClick={() => onModerate(c.id, 'reply', reply)}
+              onClick={() => onModerate(c.id, 'save_reply_draft', reply)}
               disabled={!reply.trim()}
             >
               <Send className="h-4 w-4" />
-              Publish reply
+              Save reply draft
             </Button>}
             {c.status !== 'spam' && <Button
               variant="ghost"
