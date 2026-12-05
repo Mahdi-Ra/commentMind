@@ -146,6 +146,10 @@ export const brandVoiceApi = {
   resetLearning: (siteId: string) => api.post(`/sites/${siteId}/brand-voice/learning/reset`),
   preview: (siteId: string, comment: string) => api.post(`/sites/${siteId}/brand-voice/preview`, { comment }),
 }
+export const conversationIntelligenceApi = {
+  get: (days: 7 | 30 | 90) => api.get('/conversation-intelligence', { params: { days } }),
+  update: (insightId: string, status: 'new' | 'viewed' | 'actioned' | 'dismissed') => api.patch(`/conversation-intelligence/${insightId}`, { status }),
+}
 export const inboxApi = { list: (params?: Record<string,string|number|undefined>) => api.get('/inbox/comments',{params}), update:(id:string,data:{workflow_status?:string;internal_note?:string})=>api.patch(`/inbox/comments/${id}`,data), bulk:(comment_ids:string[],workflow_status:string)=>api.post('/inbox/comments/bulk',{comment_ids,workflow_status}) }
 
 // ─── Platform admin ─────────────────────────────────────────────────────────
