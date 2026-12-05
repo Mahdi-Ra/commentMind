@@ -132,6 +132,12 @@ export const leadsApi = {
   update: (id: string, data: { status?: string; follow_up_notes?: string }) => api.patch(`/leads/${id}`, data),
 }
 
+export const knowledgeGapsApi = {
+  list: (params?: { status?: string; priority?: string }) => api.get('/knowledge-gaps', { params }),
+  update: (id: string, data: { status?: string; suggested_knowledge?: string }) => api.patch(`/knowledge-gaps/${id}`, data),
+  approve: (id: string, suggested_knowledge: string) => api.post(`/knowledge-gaps/${id}/approve`, { suggested_knowledge }),
+}
+
 // ─── Platform admin ─────────────────────────────────────────────────────────
 export const adminApi = {
   overview: () => api.get('/admin/overview'),

@@ -14,6 +14,7 @@ from app.services.automation_service import evaluate_automation
 from app.services.audit_service import write_audit_log
 from app.services.email_service import send_automation_owner_notification, send_high_priority_lead_notification
 from app.services.lead_service import create_lead_if_needed
+from app.services.knowledge_gap_service import record_knowledge_gap
 from app.services.search_console_service import get_page_query_context
 
 
@@ -169,6 +170,7 @@ async def process_comment(
 
     await db.flush()
     lead = await create_lead_if_needed(db, site, comment, analysis)
+    gap = await record_knowledge_gap(db, site, comment)
     await write_audit_log(
         db,
         action="comment.automation_evaluated",
@@ -195,6 +197,8 @@ async def process_comment(
             target_id=lead.id,
             metadata={"comment_id": comment.id, "type": lead.lead_type, "priority": lead.priority},
         )
+    if gap:
+        await write_audit_log(db, action="knowledge_gap.detected", site_id=site.id, target_type="knowledge_gap", target_id=gap.id, metadata={"topic": gap.topic, "occurrences": gap.occurrence_count})
         if lead.priority == "high" and site.owner:
             send_high_priority_lead_notification(site.owner.email, site.name, lead.summary)
     if analysis.get("notify_owner") and site.owner:

@@ -8,6 +8,7 @@ from app.models.search_console import SearchConsoleConnection, SearchConsoleQuer
 from app.models.shopify import ShopifyConnection
 from app.models.customer_feedback import CustomerFeedback
 from app.models.lead import Lead
+from app.models.knowledge_gap import KnowledgeGap
 from app.models.professional import (
     AiRun,
     CommentFeedback,
@@ -28,6 +29,7 @@ __all__ = [
     "ShopifyConnection",
     "CustomerFeedback",
     "Lead",
+    "KnowledgeGap",
     "Organization",
     "OrganizationMember",
     "WebhookEndpoint",
