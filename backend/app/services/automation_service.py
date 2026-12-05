@@ -54,3 +54,17 @@ def _decision(action: str, rule: str, reason: str) -> dict:
         "automation_reason": reason,
         "automation_evaluation_version": AUTOMATION_EVALUATION_VERSION,
     }
+
+
+def workflow_for_decision(status: str, analysis: dict) -> str:
+    if status == "spam":
+        return "dismissed"
+    if status == "replied":
+        return "auto_answered"
+    if analysis.get("automation_decision") == "escalate":
+        return "escalated"
+    if analysis.get("automation_decision") == "require_approval" or status == "uncertain":
+        return "needs_review"
+    if analysis.get("reply"):
+        return "ai_suggested"
+    return "unanswered"

@@ -115,6 +115,8 @@ class CommentOut(BaseModel):
     automation_rule: Optional[str]
     automation_reason: Optional[str]
     automation_evaluation_version: Optional[str]
+    workflow_status: str
+    internal_note: Optional[str]
     ai_reply: Optional[str]
     reply_sent: bool
     created_at: datetime

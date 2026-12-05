@@ -113,7 +113,7 @@ async def _run(task, comment_id: str, site_id: str) -> dict:
     from app.services.comment_service import determine_comment_status
     from app.services.embedding_service import get_relevant_chunk_matches
     from app.services.reply_quality_service import evaluate_reply_quality
-    from app.services.automation_service import evaluate_automation
+    from app.services.automation_service import evaluate_automation, workflow_for_decision
     from app.services.audit_service import write_audit_log
     from app.services.email_service import send_automation_owner_notification, send_high_priority_lead_notification
     from app.services.lead_service import create_lead_if_needed
@@ -166,6 +166,7 @@ async def _run(task, comment_id: str, site_id: str) -> dict:
             )
             if analysis.get("automation_decision") == "auto_reply":
                 status = "replied"
+            workflow_status = workflow_for_decision(status, analysis)
             moderation_confidence = spam_score if status == "spam" else max(
                 0.0,
                 min(1.0, float(analysis.get("approval_confidence", 1 - spam_score))),
@@ -195,6 +196,7 @@ async def _run(task, comment_id: str, site_id: str) -> dict:
             comment.automation_rule = analysis.get("automation_rule")
             comment.automation_reason = analysis.get("automation_reason")
             comment.automation_evaluation_version = analysis.get("automation_evaluation_version")
+            comment.workflow_status = workflow_status
             comment.ai_reply = analysis.get("reply")
             comment.reply_sent = status == "replied"
             now = datetime.now(timezone.utc).replace(tzinfo=None)

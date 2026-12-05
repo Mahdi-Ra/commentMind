@@ -137,6 +137,7 @@ export const knowledgeGapsApi = {
   update: (id: string, data: { status?: string; suggested_knowledge?: string }) => api.patch(`/knowledge-gaps/${id}`, data),
   approve: (id: string, suggested_knowledge: string) => api.post(`/knowledge-gaps/${id}/approve`, { suggested_knowledge }),
 }
+export const inboxApi = { list: (params?: Record<string,string|number|undefined>) => api.get('/inbox/comments',{params}), update:(id:string,data:{workflow_status?:string;internal_note?:string})=>api.patch(`/inbox/comments/${id}`,data), bulk:(comment_ids:string[],workflow_status:string)=>api.post('/inbox/comments/bulk',{comment_ids,workflow_status}) }
 
 // ─── Platform admin ─────────────────────────────────────────────────────────
 export const adminApi = {

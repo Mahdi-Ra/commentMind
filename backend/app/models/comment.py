@@ -46,6 +46,8 @@ class Comment(Base):
     automation_rule: Mapped[str] = mapped_column(String, nullable=True)
     automation_reason: Mapped[str] = mapped_column(Text, nullable=True)
     automation_evaluation_version: Mapped[str] = mapped_column(String, nullable=True)
+    workflow_status: Mapped[str] = mapped_column(String, nullable=False, default="new")
+    internal_note: Mapped[str] = mapped_column(Text, nullable=True)
     
     # AI Reply
     ai_reply: Mapped[str] = mapped_column(Text, nullable=True)
