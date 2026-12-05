@@ -9,6 +9,7 @@ pydantic-settings==2.5.2
 openai==1.51.2
 celery==5.4.0
 redis==5.1.1
+packaging==24.1
 pgvector==0.3.5
 python-multipart==0.0.12
 python-jose[cryptography]==3.3.0
