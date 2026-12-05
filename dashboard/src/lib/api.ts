@@ -127,6 +127,11 @@ export const feedbackApi = {
   create: (data: { rating: number; message?: string }) => api.post('/feedback', data),
 }
 
+export const leadsApi = {
+  list: (params?: { priority?: string; status?: string; lead_type?: string }) => api.get('/leads', { params }),
+  update: (id: string, data: { status?: string; follow_up_notes?: string }) => api.patch(`/leads/${id}`, data),
+}
+
 // ─── Platform admin ─────────────────────────────────────────────────────────
 export const adminApi = {
   overview: () => api.get('/admin/overview'),

@@ -128,6 +128,16 @@ def send_automation_owner_notification(
     )
 
 
+def send_high_priority_lead_notification(email: str, site_name: str, summary: str) -> bool:
+    return _send_email(
+        email,
+        "New high-priority sales opportunity in CommentMind",
+        f"CommentMind detected a high-priority sales opportunity for {site_name}.\n\n"
+        f"Summary: {summary}\n\n"
+        f"Review it in your dashboard: {settings.FRONTEND_BASE_URL}/dashboard/leads",
+    )
+
+
 def send_welcome_email(email: str) -> bool:
     return _send_email(
         email,

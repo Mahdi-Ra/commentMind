@@ -1,5 +1,5 @@
 from fastapi import APIRouter
-from app.api.v1 import admin, auth, sites, comments, knowledge, widget, billing, search_console, shopify, feedback
+from app.api.v1 import admin, auth, sites, comments, knowledge, widget, billing, search_console, shopify, feedback, leads
 
 router = APIRouter(prefix="/api/v1")
 router.include_router(auth.router)
@@ -12,3 +12,4 @@ router.include_router(billing.router)
 router.include_router(search_console.router)
 router.include_router(shopify.router)
 router.include_router(feedback.router)
+router.include_router(leads.router)

@@ -7,6 +7,7 @@ from app.models.audit import AuditLog
 from app.models.search_console import SearchConsoleConnection, SearchConsoleQueryCache
 from app.models.shopify import ShopifyConnection
 from app.models.customer_feedback import CustomerFeedback
+from app.models.lead import Lead
 from app.models.professional import (
     AiRun,
     CommentFeedback,
@@ -26,6 +27,7 @@ __all__ = [
     "SearchConsoleQueryCache",
     "ShopifyConnection",
     "CustomerFeedback",
+    "Lead",
     "Organization",
     "OrganizationMember",
     "WebhookEndpoint",

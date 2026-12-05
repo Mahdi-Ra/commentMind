@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react'
 import { useRouter, usePathname } from 'next/navigation'
 import Link from 'next/link'
-import { LayoutDashboard, LogOut, ChevronDown, UserCircle, Zap, ShieldCheck, Mail, LifeBuoy } from 'lucide-react'
+import { LayoutDashboard, LogOut, ChevronDown, UserCircle, Zap, ShieldCheck, Mail, LifeBuoy, BriefcaseBusiness } from 'lucide-react'
 import { useAuthStore } from '@/store/auth'
 import { Logo } from '@/components/brand/logo'
 import { cn } from '@/lib/cn'
@@ -85,6 +85,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 icon={<UserCircle className="h-4 w-4" />}
                 label="Account"
               />
+              <NavItem href="/dashboard/leads" active={pathname.startsWith('/dashboard/leads')} icon={<BriefcaseBusiness className="h-4 w-4" />} label="Sales opportunities" />
             </>
           )}
         </nav>

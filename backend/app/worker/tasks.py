@@ -115,7 +115,8 @@ async def _run(task, comment_id: str, site_id: str) -> dict:
     from app.services.reply_quality_service import evaluate_reply_quality
     from app.services.automation_service import evaluate_automation
     from app.services.audit_service import write_audit_log
-    from app.services.email_service import send_automation_owner_notification
+    from app.services.email_service import send_automation_owner_notification, send_high_priority_lead_notification
+    from app.services.lead_service import create_lead_if_needed
     from app.services.search_console_service import get_page_query_context
 
     async with AsyncSessionLocal() as db:
@@ -199,6 +200,7 @@ async def _run(task, comment_id: str, site_id: str) -> dict:
             comment.reply_sent_at = now if status == "replied" else None
             comment.processing_time_ms = analysis.get("processing_time_ms")
             comment.processed_at = now
+            lead = await create_lead_if_needed(db, site, comment, analysis)
             await write_audit_log(
                 db,
                 action="comment.automation_evaluated",
@@ -216,6 +218,17 @@ async def _run(task, comment_id: str, site_id: str) -> dict:
                     "owner_notified": analysis.get("notify_owner"),
                 },
             )
+            if lead:
+                await write_audit_log(
+                    db,
+                    action="lead.detected",
+                    site_id=site.id,
+                    target_type="lead",
+                    target_id=lead.id,
+                    metadata={"comment_id": comment.id, "type": lead.lead_type, "priority": lead.priority},
+                )
+                if lead.priority == "high" and site.owner:
+                    send_high_priority_lead_notification(site.owner.email, site.name, lead.summary)
             if analysis.get("notify_owner") and site.owner:
                 send_automation_owner_notification(
                     site.owner.email,
