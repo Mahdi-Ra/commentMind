@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react'
 import { useRouter, usePathname } from 'next/navigation'
 import Link from 'next/link'
-import { LayoutDashboard, LogOut, ChevronDown, UserCircle, Zap, ShieldCheck, Mail, LifeBuoy, BriefcaseBusiness, BookOpen, Inbox, ChartNoAxesCombined } from 'lucide-react'
+import { LayoutDashboard, LogOut, ChevronDown, UserCircle, Zap, ShieldCheck, Mail, LifeBuoy, BriefcaseBusiness, BookOpen, Inbox, ChartNoAxesCombined, Gauge } from 'lucide-react'
 import { useAuthStore } from '@/store/auth'
 import { Logo } from '@/components/brand/logo'
 import { cn } from '@/lib/cn'
@@ -88,6 +88,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               <NavItem href="/dashboard/leads" active={pathname.startsWith('/dashboard/leads')} icon={<BriefcaseBusiness className="h-4 w-4" />} label="Sales opportunities" />
               <NavItem href="/dashboard/inbox" active={pathname.startsWith('/dashboard/inbox')} icon={<Inbox className="h-4 w-4" />} label="Smart inbox" />
               <NavItem href="/dashboard/conversation-intelligence" active={pathname.startsWith('/dashboard/conversation-intelligence')} icon={<ChartNoAxesCombined className="h-4 w-4" />} label="Conversation intelligence" />
+              <NavItem href="/dashboard/business-impact" active={pathname.startsWith('/dashboard/business-impact')} icon={<Gauge className="h-4 w-4" />} label="Business impact" />
               <NavItem href="/dashboard/knowledge-gaps" active={pathname.startsWith('/dashboard/knowledge-gaps')} icon={<BookOpen className="h-4 w-4" />} label="Knowledge gaps" />
             </>
           )}

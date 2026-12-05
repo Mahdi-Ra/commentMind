@@ -66,6 +66,7 @@ def _user_out(user: User) -> UserOut:
         trial_ends_at=user.trial_ends_at,
         trial_days_left=trial_days_left,
         plan_ends_at=user.plan_ends_at,
+        manual_comment_handling_seconds=user.manual_comment_handling_seconds,
     )
 
 
@@ -242,6 +243,8 @@ async def update_me(
     if payload.full_name is not None:
         name = payload.full_name.strip()
         current_user.full_name = name if name else None
+    if payload.manual_comment_handling_seconds is not None:
+        current_user.manual_comment_handling_seconds = payload.manual_comment_handling_seconds
     await db.flush()
     return _user_out(current_user)
 

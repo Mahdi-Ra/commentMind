@@ -1,4 +1,4 @@
-from sqlalchemy import String, Boolean, DateTime, func
+from sqlalchemy import String, Boolean, DateTime, Integer, func
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from app.core.database import Base
 import uuid
@@ -22,6 +22,7 @@ class User(Base):
     trial_reminder_sent_at: Mapped[DateTime] = mapped_column(DateTime, nullable=True)
     plan_reminder_sent_at: Mapped[DateTime] = mapped_column(DateTime, nullable=True)
     welcome_email_sent_at: Mapped[DateTime] = mapped_column(DateTime, nullable=True)
+    manual_comment_handling_seconds: Mapped[int] = mapped_column(Integer, default=180, nullable=False)
     created_at: Mapped[DateTime] = mapped_column(DateTime, server_default=func.now())
     updated_at: Mapped[DateTime] = mapped_column(DateTime, server_default=func.now(), onupdate=func.now())
 

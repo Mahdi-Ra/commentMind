@@ -15,6 +15,7 @@ interface User {
   trial_ends_at?: string
   trial_days_left?: number
   plan_ends_at?: string
+  manual_comment_handling_seconds?: number
 }
 
 interface AuthStore {

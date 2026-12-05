@@ -21,6 +21,7 @@ class Token(BaseModel):
 
 class UserProfileUpdate(BaseModel):
     full_name: Optional[str] = Field(None, max_length=120)
+    manual_comment_handling_seconds: Optional[int] = Field(None, ge=30, le=1800)
 
 
 class UserPasswordChange(BaseModel):
@@ -68,5 +69,6 @@ class UserOut(BaseModel):
     trial_ends_at: Optional[datetime] = None
     trial_days_left: Optional[int] = None
     plan_ends_at: Optional[datetime] = None
+    manual_comment_handling_seconds: int = 180
 
     model_config = {"from_attributes": True}

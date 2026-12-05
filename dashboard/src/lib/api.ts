@@ -27,7 +27,7 @@ export const authApi = {
 
   me: () => api.get('/auth/me'),
 
-  updateProfile: (data: { full_name?: string }) => api.patch('/auth/me', data),
+  updateProfile: (data: { full_name?: string; manual_comment_handling_seconds?: number }) => api.patch('/auth/me', data),
 
   changePassword: (current_password: string, new_password: string) =>
     api.post('/auth/change-password', { current_password, new_password }),
@@ -149,6 +149,9 @@ export const brandVoiceApi = {
 export const conversationIntelligenceApi = {
   get: (days: 7 | 30 | 90) => api.get('/conversation-intelligence', { params: { days } }),
   update: (insightId: string, status: 'new' | 'viewed' | 'actioned' | 'dismissed') => api.patch(`/conversation-intelligence/${insightId}`, { status }),
+}
+export const businessImpactApi = {
+  get: (days: 7 | 30 | 90) => api.get('/business-impact', { params: { days } }),
 }
 export const inboxApi = { list: (params?: Record<string,string|number|undefined>) => api.get('/inbox/comments',{params}), update:(id:string,data:{workflow_status?:string;internal_note?:string})=>api.patch(`/inbox/comments/${id}`,data), bulk:(comment_ids:string[],workflow_status:string)=>api.post('/inbox/comments/bulk',{comment_ids,workflow_status}) }
 
