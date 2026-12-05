@@ -137,6 +137,15 @@ export const knowledgeGapsApi = {
   update: (id: string, data: { status?: string; suggested_knowledge?: string }) => api.patch(`/knowledge-gaps/${id}`, data),
   approve: (id: string, suggested_knowledge: string) => api.post(`/knowledge-gaps/${id}/approve`, { suggested_knowledge }),
 }
+export const brandVoiceApi = {
+  examples: (siteId: string) => api.get(`/sites/${siteId}/brand-voice/examples`),
+  addExample: (siteId: string, data: { example_comment: string; approved_reply: string; category?: string; language: string; is_active: boolean }) => api.post(`/sites/${siteId}/brand-voice/examples`, data),
+  deleteExample: (siteId: string, exampleId: string) => api.delete(`/sites/${siteId}/brand-voice/examples/${exampleId}`),
+  learning: (siteId: string) => api.get(`/sites/${siteId}/brand-voice/learning`),
+  resolveLearning: (siteId: string, candidateId: string, apply: boolean) => api.post(`/sites/${siteId}/brand-voice/learning/${candidateId}`, { apply }),
+  resetLearning: (siteId: string) => api.post(`/sites/${siteId}/brand-voice/learning/reset`),
+  preview: (siteId: string, comment: string) => api.post(`/sites/${siteId}/brand-voice/preview`, { comment }),
+}
 export const inboxApi = { list: (params?: Record<string,string|number|undefined>) => api.get('/inbox/comments',{params}), update:(id:string,data:{workflow_status?:string;internal_note?:string})=>api.patch(`/inbox/comments/${id}`,data), bulk:(comment_ids:string[],workflow_status:string)=>api.post('/inbox/comments/bulk',{comment_ids,workflow_status}) }
 
 // ─── Platform admin ─────────────────────────────────────────────────────────

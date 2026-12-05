@@ -17,6 +17,7 @@ from app.services.audit_service import write_audit_log
 from app.services.insight_service import InsightScope, build_insights
 from app.models.professional import CommentFeedback
 from app.models.audit import AuditLog
+from app.services.brand_voice_service import create_learning_candidates_from_edit
 
 router = APIRouter(tags=["Comments"])
 
@@ -252,10 +253,9 @@ async def add_comment_feedback(
     current_user: User = Depends(get_customer_user),
 ):
     await get_site(db, site_id, current_user.id)
-    result = await db.execute(
-        select(Comment.id).where(Comment.id == comment_id, Comment.site_id == site_id)
-    )
-    if not result.scalar_one_or_none():
+    result = await db.execute(select(Comment).where(Comment.id == comment_id, Comment.site_id == site_id))
+    comment = result.scalar_one_or_none()
+    if not comment:
         from fastapi import HTTPException, status
 
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Comment not found")
@@ -270,6 +270,8 @@ async def add_comment_feedback(
         note=payload.note,
     )
     db.add(feedback)
+    site = await get_site(db, site_id, current_user.id)
+    candidates = await create_learning_candidates_from_edit(db, site, comment, payload.corrected_reply)
     await write_audit_log(
         db,
         action="comment.feedback_added",
@@ -277,7 +279,7 @@ async def add_comment_feedback(
         site_id=site_id,
         target_type="comment",
         target_id=comment_id,
-        metadata={"rating": payload.rating, "corrected_intent": payload.corrected_intent},
+        metadata={"rating": payload.rating, "corrected_intent": payload.corrected_intent, "learning_candidates": len(candidates)},
     )
     return {"ok": True}
 

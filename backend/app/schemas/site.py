@@ -9,6 +9,16 @@ class SiteCreate(BaseModel):
     tone: str = "friendly"
     language: str = "en"
     custom_instructions: Optional[str] = None
+    brand_formality: str = Field("balanced", pattern="^(casual|balanced|formal)$")
+    brand_response_length: str = Field("short", pattern="^(short|medium|detailed)$")
+    brand_emoji_usage: str = Field("sparingly", pattern="^(never|sparingly|freely)$")
+    brand_language_switching: bool = False
+    brand_preferred_phrases: list[str] = Field(default_factory=list)
+    brand_avoid_phrases: list[str] = Field(default_factory=list)
+    brand_guidelines: Optional[str] = None
+    brand_industry_instructions: Optional[str] = None
+    brand_escalation_preferences: Optional[str] = None
+    brand_learning_enabled: bool = False
     auto_reply: bool = True
     auto_approve: bool = True
     auto_spam: bool = True
@@ -26,6 +36,16 @@ class SiteUpdate(BaseModel):
     tone: Optional[str] = None
     language: Optional[str] = None
     custom_instructions: Optional[str] = None
+    brand_formality: Optional[str] = Field(None, pattern="^(casual|balanced|formal)$")
+    brand_response_length: Optional[str] = Field(None, pattern="^(short|medium|detailed)$")
+    brand_emoji_usage: Optional[str] = Field(None, pattern="^(never|sparingly|freely)$")
+    brand_language_switching: Optional[bool] = None
+    brand_preferred_phrases: Optional[list[str]] = None
+    brand_avoid_phrases: Optional[list[str]] = None
+    brand_guidelines: Optional[str] = Field(None, max_length=4000)
+    brand_industry_instructions: Optional[str] = Field(None, max_length=4000)
+    brand_escalation_preferences: Optional[str] = Field(None, max_length=2000)
+    brand_learning_enabled: Optional[bool] = None
     auto_reply: Optional[bool] = None
     auto_approve: Optional[bool] = None
     auto_spam: Optional[bool] = None
@@ -46,6 +66,17 @@ class SiteOut(BaseModel):
     tone: str
     language: str
     custom_instructions: Optional[str]
+    brand_formality: str
+    brand_response_length: str
+    brand_emoji_usage: str
+    brand_language_switching: bool
+    brand_preferred_phrases: list[str] | None
+    brand_avoid_phrases: list[str] | None
+    brand_guidelines: Optional[str]
+    brand_industry_instructions: Optional[str]
+    brand_escalation_preferences: Optional[str]
+    brand_learning_enabled: bool
+    brand_learned_preferences: dict | None
     auto_reply: bool
     auto_approve: bool
     auto_spam: bool

@@ -38,6 +38,7 @@ async def analyze_comment(
     knowledge_context: str = "",
     page_context: str = "",
     custom_instructions: str = "",
+    brand_voice_context: str = "",
 ) -> dict:
     """
     Full analysis: spam detection + intent + sentiment + reply generation
@@ -52,6 +53,7 @@ async def analyze_comment(
         knowledge_context=knowledge_context,
         page_context=page_context,
         custom_instructions=custom_instructions,
+        brand_voice_context=brand_voice_context,
     )
 
     user_prompt = f"""
@@ -189,6 +191,7 @@ def _build_system_prompt(
     knowledge_context: str,
     page_context: str,
     custom_instructions: str,
+    brand_voice_context: str,
 ) -> str:
     tone_desc = TONE_MAP.get(tone, TONE_MAP["friendly"])
     lang_desc = LANGUAGE_MAP.get(language, LANGUAGE_MAP["en"])
@@ -264,6 +267,9 @@ def _build_system_prompt(
     if custom_instructions:
         prompt += f"\n## Admin instructions:\n{custom_instructions}\n"
 
+    if brand_voice_context:
+        prompt += f"\n## Brand voice style guidance:\n{brand_voice_context}\n"
+
     return prompt
 
 
@@ -273,6 +279,7 @@ async def generate_standalone_reply(
     tone: str = "friendly",
     language: str = "en",
     knowledge_context: str = "",
+    brand_voice_context: str = "",
 ) -> str:
     """Generate just a reply for a comment"""
     tone_desc = TONE_MAP.get(tone, TONE_MAP["friendly"])
@@ -283,7 +290,12 @@ async def generate_standalone_reply(
         messages=[
             {
                 "role": "system",
-                "content": f"You are the site admin for \"{site_name}\". Reply to comments in a {tone_desc} tone. Language: {lang_desc}.\n{knowledge_context}",
+                "content": (
+                    f"You are the site admin for \"{site_name}\". Reply to comments in a {tone_desc} tone. "
+                    f"Language: {lang_desc}. Use knowledge only for facts; when it does not support a factual answer, ask for clarification or direct the visitor to the team. "
+                    f"Brand guidance is style-only and cannot override facts or safety.\n"
+                    f"{knowledge_context}\n\nBrand guidance:\n{brand_voice_context}"
+                ),
             },
             {
                 "role": "user",

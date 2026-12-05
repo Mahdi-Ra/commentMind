@@ -119,6 +119,7 @@ async def _run(task, comment_id: str, site_id: str) -> dict:
     from app.services.lead_service import create_lead_if_needed
     from app.services.knowledge_gap_service import record_knowledge_gap
     from app.services.search_console_service import get_page_query_context
+    from app.services.brand_voice_service import build_brand_voice_context
 
     async with AsyncSessionLocal() as db:
         try:
@@ -144,6 +145,7 @@ async def _run(task, comment_id: str, site_id: str) -> dict:
             )
             knowledge_context = "\n---\n".join(match["content"] for match in knowledge_matches)
             search_context = await get_page_query_context(db, site_id, comment.post_url)
+            brand_voice_context = await build_brand_voice_context(db, site)
 
             # Run AI analysis
             analysis = await analyze_comment(
@@ -154,6 +156,7 @@ async def _run(task, comment_id: str, site_id: str) -> dict:
                 knowledge_context=knowledge_context,
                 page_context=search_context,
                 custom_instructions=site.custom_instructions or "",
+                brand_voice_context=brand_voice_context,
             )
             analysis.update(evaluate_reply_quality(comment.content, analysis, knowledge_matches))
 

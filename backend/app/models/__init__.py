@@ -9,6 +9,7 @@ from app.models.shopify import ShopifyConnection
 from app.models.customer_feedback import CustomerFeedback
 from app.models.lead import Lead
 from app.models.knowledge_gap import KnowledgeGap
+from app.models.brand_voice import BrandVoiceExample, BrandVoiceLearningCandidate
 from app.models.professional import (
     AiRun,
     CommentFeedback,
@@ -30,6 +31,8 @@ __all__ = [
     "CustomerFeedback",
     "Lead",
     "KnowledgeGap",
+    "BrandVoiceExample",
+    "BrandVoiceLearningCandidate",
     "Organization",
     "OrganizationMember",
     "WebhookEndpoint",

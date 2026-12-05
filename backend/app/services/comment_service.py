@@ -16,6 +16,7 @@ from app.services.email_service import send_automation_owner_notification, send_
 from app.services.lead_service import create_lead_if_needed
 from app.services.knowledge_gap_service import record_knowledge_gap
 from app.services.search_console_service import get_page_query_context
+from app.services.brand_voice_service import build_brand_voice_context
 
 
 def determine_comment_status(site: Site, analysis: dict) -> tuple[str, float]:
@@ -58,6 +59,7 @@ async def process_comment(
     )
     knowledge_context = "\n---\n".join(match["content"] for match in knowledge_matches)
     search_context = await get_page_query_context(db, site.id, payload.post_url)
+    brand_voice_context = await build_brand_voice_context(db, site)
 
     # 2. AI analysis
     page_context = _build_page_context(payload, search_context)
@@ -69,6 +71,7 @@ async def process_comment(
         knowledge_context=knowledge_context,
         page_context=page_context,
         custom_instructions=site.custom_instructions or "",
+        brand_voice_context=brand_voice_context,
     )
     analysis.update(evaluate_reply_quality(payload.content, analysis, knowledge_matches))
 

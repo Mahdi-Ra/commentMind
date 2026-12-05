@@ -19,6 +19,19 @@ class Site(Base):
     language: Mapped[str] = mapped_column(String, default="en")
     custom_instructions: Mapped[str] = mapped_column(Text, nullable=True)
 
+    # Brand voice is style guidance only. It is intentionally kept separate from factual knowledge.
+    brand_formality: Mapped[str] = mapped_column(String, default="balanced", nullable=False)
+    brand_response_length: Mapped[str] = mapped_column(String, default="short", nullable=False)
+    brand_emoji_usage: Mapped[str] = mapped_column(String, default="sparingly", nullable=False)
+    brand_language_switching: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    brand_preferred_phrases: Mapped[list[str] | None] = mapped_column(JSON, nullable=True)
+    brand_avoid_phrases: Mapped[list[str] | None] = mapped_column(JSON, nullable=True)
+    brand_guidelines: Mapped[str] = mapped_column(Text, nullable=True)
+    brand_industry_instructions: Mapped[str] = mapped_column(Text, nullable=True)
+    brand_escalation_preferences: Mapped[str] = mapped_column(Text, nullable=True)
+    brand_learning_enabled: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    brand_learned_preferences: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+
     # Moderation Settings
     auto_reply: Mapped[bool] = mapped_column(Boolean, default=True)
     auto_approve: Mapped[bool] = mapped_column(Boolean, default=True)
@@ -42,3 +55,5 @@ class Site(Base):
     owner: Mapped["User"] = relationship("User", back_populates="sites", lazy="selectin")
     comments: Mapped[list["Comment"]] = relationship("Comment", back_populates="site", cascade="all, delete-orphan")
     knowledge_chunks: Mapped[list["KnowledgeChunk"]] = relationship("KnowledgeChunk", back_populates="site", cascade="all, delete-orphan")
+    brand_voice_examples: Mapped[list["BrandVoiceExample"]] = relationship("BrandVoiceExample", back_populates="site", cascade="all, delete-orphan")
+    brand_voice_learning_candidates: Mapped[list["BrandVoiceLearningCandidate"]] = relationship("BrandVoiceLearningCandidate", back_populates="site", cascade="all, delete-orphan")
