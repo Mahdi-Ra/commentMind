@@ -196,7 +196,7 @@ async def moderate_comment(
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_customer_user),
 ):
-    await get_site(db, site_id, current_user.id)
+    site = await get_site(db, site_id, current_user.id)
     result = await db.execute(
         select(Comment).where(Comment.id == comment_id, Comment.site_id == site_id)
     )
@@ -207,6 +207,7 @@ async def moderate_comment(
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Comment not found")
 
     now = datetime.now(timezone.utc).replace(tzinfo=None)
+    learning_candidates = []
     if payload.action == "approve":
         comment.status = "approved"
         comment.reply_sent = False
@@ -216,6 +217,10 @@ async def moderate_comment(
         comment.reply_sent = False
         comment.reply_sent_at = None
     elif payload.action == "reply":
+        if payload.ai_reply and payload.ai_reply.strip() != (comment.ai_reply or "").strip():
+            learning_candidates = await create_learning_candidates_from_edit(
+                db, site, comment, payload.ai_reply
+            )
         comment.status = "replied"
         comment.ai_reply = payload.ai_reply or comment.ai_reply
         comment.reply_sent = True
@@ -238,7 +243,7 @@ async def moderate_comment(
         site_id=site_id,
         target_type="comment",
         target_id=comment_id,
-        metadata={"status": comment.status},
+        metadata={"status": comment.status, "learning_candidates": len(learning_candidates)},
     )
     await db.flush()
     return comment
