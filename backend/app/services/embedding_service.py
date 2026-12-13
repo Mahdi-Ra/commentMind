@@ -112,11 +112,11 @@ async def get_relevant_chunk_matches(
                     text(
                         """
                         SELECT id, source_name, chunk_index, content,
-                               GREATEST(0, LEAST(1, 1 - (embedding::vector(1536) <=> :query_vec::vector(1536)))) AS relevance
+                               GREATEST(0, LEAST(1, 1 - (embedding::vector(1536) <=> CAST(:query_vec AS vector(1536))))) AS relevance
                         FROM knowledge_chunks
                         WHERE site_id = :site_id
                           AND embedding IS NOT NULL
-                        ORDER BY embedding::vector(1536) <=> :query_vec::vector(1536)
+                        ORDER BY embedding::vector(1536) <=> CAST(:query_vec AS vector(1536))
                         LIMIT :limit
                         """
                     ),

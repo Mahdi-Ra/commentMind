@@ -56,7 +56,8 @@ async def analyze_comment(
         brand_voice_context=brand_voice_context,
     )
 
-    user_prompt = f"""
+    try:
+        user_prompt = f"""
 Analyze the following website comment and return JSON.
 
 Comment: "{content}"
@@ -72,7 +73,7 @@ Return exactly this JSON shape with no extra text:
   "sentiment": <"positive"|"neutral"|"negative"|"mixed">,
   "sentiment_score": <number between -1 and 1; negative is unfavorable, positive is favorable>,
   "urgency": <"low"|"normal"|"high">,
-  "detected_entities": <array of {"type": "product"|"price"|"quantity"|"order_reference"|"delivery", "value": "explicit text from the comment"}>,
+  "detected_entities": <array of {{"type": "product"|"price"|"quantity"|"order_reference"|"delivery", "value": "explicit text from the comment"}}>,
   "knowledge_support": <"supported"|"partial"|"unsupported"|"not_needed">,
   "unsupported_claims": <true if the proposed reply includes a factual claim not supported by the supplied knowledge or page context>,
   "lead_summary": <short commercial summary or null>,
@@ -82,8 +83,6 @@ Return exactly this JSON shape with no extra text:
   "reply": <reply text or null if no reply should be sent>
 }}
 """
-
-    try:
         response = await client.chat.completions.create(
             model=settings.OPENAI_MODEL,
             messages=[
