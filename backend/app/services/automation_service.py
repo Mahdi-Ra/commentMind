@@ -15,6 +15,7 @@ def evaluate_automation(site: Any, analysis: dict, status: str) -> dict:
     intent = analysis.get("intent")
     sentiment = analysis.get("sentiment")
     reply_state = analysis.get("reply_safety_state")
+    knowledge_coverage = analysis.get("knowledge_coverage")
     reply_confidence = float(analysis.get("reply_confidence") or 0)
     mode = site.automation_mode or "manual_only"
 
@@ -34,7 +35,17 @@ def evaluate_automation(site: Any, analysis: dict, status: str) -> dict:
         return _decision("suggest_reply", "mode.suggest_replies", "Suggestions require human approval before publication.")
     if not site.auto_reply:
         return _decision("require_approval", "setting.auto_reply_disabled", "Auto-reply is disabled for this site.")
-    if reply_state != "safe_to_auto_reply":
+    # "Partial" means retrieval found relevant evidence but not enough to give the
+    # global quality evaluator a blanket safe-to-publish result. It is distinct
+    # from insufficient or unavailable knowledge, both of which are blocked
+    # above. In safe-auto mode, the account owner's confidence threshold is the
+    # explicit control for this bounded case.
+    partial_knowledge_allowed = (
+        reply_state == "needs_review"
+        and knowledge_coverage == "partial"
+        and not analysis.get("unsupported_claims")
+    )
+    if reply_state != "safe_to_auto_reply" and not partial_knowledge_allowed:
         return _decision("require_approval", "safety.reply_state", "The reply quality evaluation requires review.")
     if reply_confidence < site.automation_confidence_threshold:
         return _decision("require_approval", "threshold.reply_confidence", "Reply confidence is below this site's automation threshold.")
@@ -44,6 +55,12 @@ def evaluate_automation(site: Any, analysis: dict, status: str) -> dict:
         return _decision("require_approval", "allowlist.sentiment", "This sentiment is not allowed for automatic replies.")
     if not analysis.get("reply"):
         return _decision("mark_for_review", "reply.missing", "No reply was generated for this comment.")
+    if partial_knowledge_allowed:
+        return _decision(
+            "auto_reply",
+            "safe_auto_reply.partial_knowledge",
+            "Relevant knowledge was found and the reply meets this site's configured confidence threshold.",
+        )
     return _decision("auto_reply", "safe_auto_reply", "All safety checks and site automation rules passed.")
 
 

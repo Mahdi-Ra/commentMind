@@ -25,6 +25,7 @@ def analysis(**overrides):
         "reply": "Shipping takes three days.",
         "reply_confidence": 0.95,
         "reply_safety_state": "safe_to_auto_reply",
+        "knowledge_coverage": "sufficient",
     }
     value.update(overrides)
     return value
@@ -57,6 +58,44 @@ class AutomationServiceTests(unittest.TestCase):
 
     def test_low_confidence_requires_approval(self):
         result = evaluate_automation(site(), analysis(reply_confidence=0.5), "approved")
+        self.assertEqual(result["automation_decision"], "require_approval")
+
+    def test_partial_knowledge_can_publish_when_site_threshold_is_met(self):
+        result = evaluate_automation(
+            site(automation_confidence_threshold=0.6),
+            analysis(
+                reply_confidence=0.77,
+                reply_safety_state="needs_review",
+                knowledge_coverage="partial",
+            ),
+            "approved",
+        )
+        self.assertEqual(result["automation_decision"], "auto_reply")
+        self.assertEqual(result["automation_rule"], "safe_auto_reply.partial_knowledge")
+
+    def test_partial_knowledge_still_respects_site_threshold(self):
+        result = evaluate_automation(
+            site(automation_confidence_threshold=0.9),
+            analysis(
+                reply_confidence=0.77,
+                reply_safety_state="needs_review",
+                knowledge_coverage="partial",
+            ),
+            "approved",
+        )
+        self.assertEqual(result["automation_decision"], "require_approval")
+
+    def test_partial_knowledge_with_unsupported_claims_requires_approval(self):
+        result = evaluate_automation(
+            site(automation_confidence_threshold=0.6),
+            analysis(
+                reply_confidence=0.77,
+                reply_safety_state="needs_review",
+                knowledge_coverage="partial",
+                unsupported_claims=True,
+            ),
+            "approved",
+        )
         self.assertEqual(result["automation_decision"], "require_approval")
 
     def test_disallowed_intent_requires_approval(self):
