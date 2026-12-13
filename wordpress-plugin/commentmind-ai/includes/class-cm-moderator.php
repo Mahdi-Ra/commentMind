@@ -3,10 +3,13 @@ defined('ABSPATH') || exit;
 
 class CMMIND_Moderator {
 
+    private const REPLY_AGENT = 'CommentMind AI';
+
     private CMMIND_Settings $settings;
     private CMMIND_API      $api;
     private array $pending_replies = [];
     private array $pending_spam = [];
+    private array $intercepted_fingerprints = [];
 
     public function __construct(CMMIND_Settings $settings) {
         $this->settings = $settings;
@@ -17,6 +20,9 @@ class CMMIND_Moderator {
 
         // Hook to post the AI reply after comment is saved
         add_action('comment_post', [$this, 'post_ai_reply'], 20, 2);
+        // Some custom review forms insert comments directly and skip
+        // preprocess_comment/comment_post. This catches those persisted reviews.
+        add_action('wp_insert_comment', [$this, 'handle_inserted_comment'], 20, 2);
     }
 
     /**
@@ -30,6 +36,8 @@ class CMMIND_Moderator {
             return $commentdata;
         }
 
+        $fingerprint = $this->comment_fingerprint($commentdata);
+        $this->intercepted_fingerprints[$fingerprint] = true;
         $result = $this->api->analyze_comment($commentdata);
 
         if (is_wp_error($result)) {
@@ -43,7 +51,7 @@ class CMMIND_Moderator {
         // WordPress calculates its own status after this filter runs. Keep the
         // decision until comment_post, then use WordPress' spam API directly.
         if ($status === 'spam' && $this->settings->get('auto_spam')) {
-            $this->pending_spam[$this->comment_fingerprint($commentdata)] = true;
+            $this->pending_spam[$fingerprint] = true;
             return $commentdata;
         }
 
@@ -54,13 +62,56 @@ class CMMIND_Moderator {
 
         // Save the reply for comment_post, which runs in this same request after insert.
         if ($ai_reply && $this->settings->get('auto_reply')) {
-            $this->pending_replies[$this->comment_fingerprint($commentdata)] = [
+            $this->pending_replies[$fingerprint] = [
                 'reply' => $ai_reply,
                 'commentmind_comment_id' => (string) ($result['comment_id'] ?? ''),
             ];
         }
 
         return $commentdata;
+    }
+
+    /**
+     * Fallback for custom themes/plugins that call wp_insert_comment directly
+     * instead of WordPress's normal preprocess_comment pipeline.
+     */
+    public function handle_inserted_comment(int $comment_id, $comment): void {
+        if (! $comment instanceof WP_Comment) {
+            $comment = get_comment($comment_id);
+        }
+        if (! $comment || $comment->comment_agent === self::REPLY_AGENT) {
+            return;
+        }
+        if (in_array($comment->comment_type, ['trackback', 'pingback'], true)) {
+            return;
+        }
+
+        $fingerprint = $this->comment_fingerprint((array) $comment);
+        if (isset($this->intercepted_fingerprints[$fingerprint])) {
+            return;
+        }
+
+        $result = $this->api->analyze_comment((array) $comment);
+        if (is_wp_error($result)) {
+            error_log('[CommentMind] API fallback error: ' . $result->get_error_message());
+            return;
+        }
+
+        $status = $result['status'] ?? 'approved';
+        if ($status === 'spam' && $this->settings->get('auto_spam')) {
+            wp_spam_comment($comment_id);
+            return;
+        }
+        if (in_array($status, ['approved', 'replied'], true) && $this->settings->get('auto_approve')) {
+            wp_set_comment_status($comment_id, 'approve');
+        }
+        if (! empty($result['ai_reply']) && $this->settings->get('auto_reply')) {
+            $this->publish_reply(
+                $comment,
+                (string) $result['ai_reply'],
+                (string) ($result['comment_id'] ?? '')
+            );
+        }
     }
 
     /**
@@ -92,7 +143,14 @@ class CMMIND_Moderator {
         if (! is_array($pending_reply) || empty($pending_reply['reply'])) {
             return;
         }
-        $ai_reply = (string) $pending_reply['reply'];
+        $this->publish_reply(
+            $comment,
+            (string) $pending_reply['reply'],
+            (string) ($pending_reply['commentmind_comment_id'] ?? '')
+        );
+    }
+
+    private function publish_reply(WP_Comment $comment, string $ai_reply, string $commentmind_comment_id): void {
 
         // Determine who posts the reply
         $reply_user_id = (int) $this->settings->get('reply_as_user');
@@ -109,15 +167,16 @@ class CMMIND_Moderator {
 
         $reply_comment_id = wp_insert_comment([
             'comment_post_ID'      => $comment->comment_post_ID,
-            'comment_parent'       => $comment_id,
+            'comment_parent'       => $comment->comment_ID,
             'comment_author'       => $reply_author,
             'comment_author_email' => $reply_email,
             'comment_content'      => $ai_reply,
             'comment_approved'     => 1,
+            'comment_agent'        => self::REPLY_AGENT,
             'user_id'              => $reply_user_id,
         ]);
         $this->api->report_publication(
-            (string) ($pending_reply['commentmind_comment_id'] ?? ''),
+            $commentmind_comment_id,
             $reply_comment_id ? 'published' : 'failed',
             $reply_comment_id ? (int) $reply_comment_id : null
         );
